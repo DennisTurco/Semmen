@@ -158,6 +158,7 @@ const SemmenAuth = (function () {
         <div class="navbar__account-menu">
           ${canPannello ? `<a href="pannello.html">Pannello</a>` : ''}
           ${canAttivita ? `<a href="attivita.html">Attività</a>` : ''}
+          <a href="profilo.html">Profilo</a>
           <a href="account.html">Account</a>
           <button type="button" id="navbar-logout">Esci</button>
         </div>

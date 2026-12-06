@@ -38,6 +38,9 @@ jobs:
           EMAILJS_PUBLIC_KEY:  ${{ secrets.EMAILJS_PUBLIC_KEY }}
           EMAILJS_SERVICE_ID:  ${{ secrets.EMAILJS_SERVICE_ID }}
           EMAILJS_TEMPLATE_ID: ${{ secrets.EMAILJS_TEMPLATE_ID }}
+          # Indirizzo pubblico del sito (es. https://semmen.vercel.app), per le
+          # anteprime dei link su WhatsApp. Variabile del repository, non segreta.
+          SITE_URL:            ${{ vars.SITE_URL }}
         run: node scripts/build-config.js
 
       - name: Install Vercel CLI

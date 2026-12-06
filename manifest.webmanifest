@@ -1,0 +1,24 @@
+{
+  "name": "La Setta del Semmen",
+  "short_name": "Semmen",
+  "description": "Eventi, Archivio e Cronache di D&D della Setta del Semmen.",
+  "lang": "it",
+  "start_url": "./index.html?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#080808",
+  "theme_color": "#080808",
+  "categories": ["social", "entertainment", "games"],
+  "icons": [
+    { "src": "img/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Eventi", "url": "./eventi.html", "icons": [{ "src": "img/app/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Cronache di D&D", "url": "./dnd.html", "icons": [{ "src": "img/app/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Archivio", "url": "./wiki.html", "icons": [{ "src": "img/app/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,2096 @@
+/* ============================================================
+   DND.CSS — sezione D&D (dnd.html, dnd-scheda.html)
+   Pergamena e inchiostro per schede e cronaca, sul fondo scuro
+   del resto del sito.
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap');
+
+:root {
+  --parch:        #efe2c4;
+  --parch-dark:   #d9c59a;
+  --parch-edge:   #b89c66;
+  --ink:          #2a1f14;
+  --ink-soft:     #5b4a36;
+  --ink-faint:    #8a765a;
+  --blood:        #7a1a1a;
+  --blood-bright: #a42828;
+  --font-rune:    'Cinzel', var(--font-display);
+  --parch-surface:
+    radial-gradient(ellipse at 20% 10%, rgba(255,255,255,0.35), transparent 55%),
+    radial-gradient(ellipse at 85% 90%, rgba(120,80,30,0.18), transparent 60%),
+    radial-gradient(circle at 50% 50%, transparent 60%, rgba(110,75,30,0.28) 100%),
+    var(--parch);
+}
+
+.dnd-hidden { display: none !important; }
+
+/* ── Intestazione e selettore campagne ────────────────────── */
+.dnd-campagne-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin: 1.5rem 0 0;
+}
+
+.dnd-campagne-tabs button {
+  font-family: var(--font-rune);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--border-gold);
+  border-radius: 2rem;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.dnd-campagne-tabs button:hover { color: var(--gold); }
+.dnd-campagne-tabs button.active { background: var(--gold); color: var(--text-inverse); border-color: var(--gold); }
+
+.dnd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin: 1.25rem 0 0;
+}
+
+/* ── Copertina campagna ───────────────────────────────────── */
+.dnd-campagna {
+  position: relative;
+  margin-top: 2rem;
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.dnd-campagna__cover {
+  position: relative;
+  min-height: 260px;
+  background: linear-gradient(160deg, #1a140c, #0a0806);
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: flex-end;
+}
+
+.dnd-campagna__cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8,8,8,0.05) 20%, rgba(8,8,8,0.92) 100%);
+}
+
+.dnd-campagna__heading {
+  position: relative;
+  z-index: 1;
+  padding: 2rem;
+  width: 100%;
+}
+
+.dnd-campagna__title {
+  font-family: var(--font-rune);
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  color: var(--gold-bright);
+  line-height: 1.1;
+  text-shadow: 0 2px 12px rgba(0,0,0,0.8);
+}
+
+.dnd-campagna__sub {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--text-primary);
+  margin-top: 0.4rem;
+}
+
+.dnd-campagna__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.dnd-campagna__meta i { color: var(--gold); margin-right: 0.35rem; }
+
+.dnd-campagna__body {
+  padding: 1.75rem 2rem 2rem;
+  color: var(--text-secondary);
+}
+
+.dnd-campagna__body :is(h1, h2, h3) { color: var(--gold); margin: 1rem 0 0.5rem; }
+.dnd-campagna__body p + p { margin-top: 0.75rem; }
+
+/* ── Titoli di sezione ────────────────────────────────────── */
+.dnd-section { margin-top: 4rem; }
+
+.dnd-section__head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.75rem;
+}
+
+.dnd-section__title {
+  font-family: var(--font-rune);
+  font-size: var(--text-2xl);
+  color: var(--gold);
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+}
+
+.dnd-section__title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--border-gold), transparent);
+}
+
+.dnd-subtitle {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 2rem 0 1rem;
+}
+
+.dnd-empty {
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+/* ── Carte personaggio (la Compagnia) ─────────────────────── */
+.dnd-party {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1.5rem;
+}
+
+.dnd-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--parch-surface);
+  border-radius: var(--radius);
+  padding: 0.6rem;
+  box-shadow: 0 0 0 1px var(--parch-edge), 0 0 0 5px #1a140c, 0 0 0 6px var(--gold-dim), var(--shadow);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.dnd-card:hover {
+  transform: translateY(-4px) rotate(-0.4deg);
+  box-shadow: 0 0 0 1px var(--parch-edge), 0 0 0 5px #1a140c, 0 0 0 6px var(--gold), 0 14px 40px rgba(0,0,0,0.8);
+}
+
+.dnd-card__portrait {
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  object-fit: cover;
+  border: 1px solid var(--parch-edge);
+  border-radius: 2px;
+  background: #2a2016;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3.5rem;
+  color: var(--parch-dark);
+}
+
+.dnd-card__banner {
+  margin: -1.4rem 0.4rem 0;
+  position: relative;
+  background: var(--blood);
+  color: #f5e9cf;
+  text-align: center;
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.05em;
+  padding: 0.4rem 0.6rem;
+  clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+  line-height: 1.2;
+}
+
+.dnd-card__info {
+  text-align: center;
+  padding: 0.75rem 0.4rem 0.3rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+
+.dnd-card__info strong { color: var(--ink); }
+
+.dnd-card__hp {
+  margin: 0.55rem 0.4rem 0;
+  height: 6px;
+  background: rgba(42,31,20,0.2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.dnd-card__hp span { display: block; height: 100%; background: linear-gradient(90deg, var(--blood), var(--blood-bright)); }
+
+.dnd-card__players {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(138,118,90,0.4);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+}
+
+.dnd-card__badge {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1;
+  background: rgba(20,14,8,0.85);
+  color: var(--parch);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.5rem;
+  border-radius: 2px;
+}
+
+.dnd-card__badge--mio { left: 1rem; right: auto; background: var(--gold); color: var(--text-inverse); }
+
+.dnd-card--caduto .dnd-card__portrait { filter: grayscale(1) contrast(0.9); }
+
+/* ── Cronaca (capitoli) ───────────────────────────────────── */
+.dnd-cronaca {
+  position: relative;
+  padding-left: 2.25rem;
+}
+
+.dnd-cronaca::before {
+  content: '';
+  position: absolute;
+  left: 0.6rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 2px;
+  background: linear-gradient(180deg, var(--gold-dim), var(--border) 90%, transparent);
+}
+
+.dnd-capitolo {
+  position: relative;
+  margin-bottom: 2.5rem;
+}
+
+.dnd-capitolo::before {
+  content: '✦';
+  position: absolute;
+  left: -2.25rem;
+  top: 1.1rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--text-inverse);
+  background: var(--gold);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--bg-root);
+}
+
+.dnd-pergamena {
+  background: var(--parch-surface);
+  color: var(--ink);
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--parch-edge), var(--shadow);
+  overflow: hidden;
+}
+
+.dnd-capitolo__cover {
+  width: 100%;
+  max-height: 340px;
+  object-fit: cover;
+  display: block;
+  border-bottom: 3px double var(--parch-edge);
+  cursor: zoom-in;
+}
+
+.dnd-capitolo__inner { padding: 1.5rem 1.75rem 1.75rem; }
+
+.dnd-capitolo__meta {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--blood);
+}
+
+.dnd-capitolo__title {
+  font-family: var(--font-rune);
+  font-size: var(--text-2xl);
+  color: var(--ink);
+  margin: 0.3rem 0 1rem;
+  line-height: 1.2;
+}
+
+.dnd-testo {
+  font-family: var(--font-body);
+  font-size: 1.08rem;
+  line-height: 1.75;
+  color: var(--ink);
+}
+
+.dnd-testo > p:first-child::first-letter {
+  font-family: var(--font-rune);
+  float: left;
+  font-size: 3.2em;
+  line-height: 0.85;
+  padding: 0.08em 0.1em 0 0;
+  color: var(--blood);
+}
+
+.dnd-testo p + p, .dnd-testo ul, .dnd-testo ol, .dnd-testo blockquote { margin-top: 0.8rem; }
+.dnd-testo :is(h1, h2, h3, h4) { font-family: var(--font-rune); color: var(--blood); margin: 1.4rem 0 0.4rem; }
+.dnd-testo ul, .dnd-testo ol { padding-left: 1.4rem; }
+.dnd-testo a { color: var(--blood); }
+.dnd-testo strong { color: #1a120a; }
+.dnd-testo img { max-width: 100%; border-radius: 2px; margin: 0.8rem 0; border: 1px solid var(--parch-edge); cursor: zoom-in; }
+.dnd-testo blockquote {
+  background: rgba(122,26,26,0.06);
+  border: none;
+  border-radius: 0;
+  margin-left: 0;
+  margin-right: 0;
+  border-left: 3px solid var(--blood);
+  padding: 0.3rem 0 0.3rem 1rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.dnd-testo hr { border: none; text-align: center; margin: 1.5rem 0; }
+.dnd-testo hr::after { content: '❦'; color: var(--ink-faint); }
+
+.dnd-capitolo__body--chiuso {
+  max-height: 14rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 60%, transparent);
+  mask-image: linear-gradient(180deg, #000 60%, transparent);
+}
+
+.dnd-capitolo__more {
+  margin-top: 0.75rem;
+  background: none;
+  border: none;
+  font-family: var(--font-rune);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  color: var(--blood);
+  cursor: pointer;
+  padding: 0;
+}
+
+.dnd-capitolo__more:hover { text-decoration: underline; }
+
+.dnd-galleria {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.dnd-galleria figure {
+  margin: 0;
+  background: #fffaf0;
+  padding: 0.35rem 0.35rem 0.5rem;
+  box-shadow: 0 2px 6px rgba(42,31,20,0.35);
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform var(--transition);
+  cursor: zoom-in;
+}
+
+.dnd-galleria figure:hover { transform: rotate(0deg) scale(1.04); }
+.dnd-galleria img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.dnd-galleria figcaption {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  text-align: center;
+  margin-top: 0.3rem;
+  line-height: 1.25;
+}
+
+.dnd-capitolo__actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(138,118,90,0.45);
+}
+
+.dnd-capitolo__actions .btn { padding: 0.3rem 0.8rem; font-size: 0.7rem; }
+
+/* Pulsanti sulla pergamena: inchiostro invece dell'oro */
+.dnd-pergamena .btn--outline,
+.dnd-sheet .btn--outline,
+.dnd-modal--pergamena .btn--outline { color: var(--ink); border-color: var(--ink-faint); }
+.dnd-pergamena .btn--outline:hover,
+.dnd-sheet .btn--outline:hover,
+.dnd-modal--pergamena .btn--outline:hover { background: var(--ink); color: var(--parch); }
+.dnd-pergamena .btn--ghost,
+.dnd-sheet .btn--ghost,
+.dnd-modal--pergamena .btn--ghost { color: var(--blood); }
+
+/* ── Lightbox ─────────────────────────────────────────────── */
+.dnd-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(0,0,0,0.92);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  cursor: zoom-out;
+}
+
+.dnd-lightbox.is-open { display: flex; }
+.dnd-lightbox figure { margin: 0; text-align: center; max-width: 100%; }
+.dnd-lightbox img { max-width: 100%; max-height: 82vh; border: 1px solid var(--border-gold); cursor: default; }
+.dnd-lightbox figcaption { margin-top: 0.75rem; font-family: var(--font-display); font-style: italic; color: var(--text-secondary); }
+.dnd-lightbox__close {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 2.2rem;
+  cursor: pointer;
+}
+
+/* ── Modali di modifica (larghe, allineate a sinistra) ────── */
+.modal-box.dnd-modal {
+  max-width: 820px;
+  text-align: left;
+  padding: 2.25rem 2rem;
+}
+
+.dnd-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0 1rem;
+}
+
+.dnd-form-grid--3 { grid-template-columns: repeat(3, 1fr); }
+.dnd-form-grid--6 { grid-template-columns: repeat(6, 1fr); }
+.dnd-span-all { grid-column: 1 / -1; }
+
+.dnd-fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1rem 0;
+  margin-bottom: 1.25rem;
+}
+
+.dnd-fieldset legend {
+  font-family: var(--font-rune);
+  font-size: 0.85rem;
+  color: var(--gold);
+  padding: 0 0.4rem;
+  letter-spacing: 0.05em;
+}
+
+.dnd-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.35rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.dnd-checks .form-checkbox { margin: 0; }
+
+.dnd-img-field { display: flex; gap: 1rem; align-items: flex-start; }
+.dnd-img-field__preview {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+.dnd-img-field__inputs { flex: 1; min-width: 0; }
+
+.dnd-md-toolbar {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.dnd-md-toolbar button {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.dnd-md-toolbar button:hover { color: var(--gold); border-color: var(--border-gold); }
+
+.dnd-galleria-edit {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.dnd-galleria-edit__item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem;
+  background: var(--bg-elevated);
+}
+
+.dnd-galleria-edit__item img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; margin-bottom: 0.4rem; }
+.dnd-galleria-edit__item .form-input { padding: 0.35rem 0.5rem; font-size: 0.8rem; }
+.dnd-galleria-edit__item button { margin-top: 0.35rem; width: 100%; justify-content: center; padding: 0.25rem; font-size: 0.68rem; }
+
+.dnd-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.dnd-modal__actions .spacer { flex: 1; }
+
+/* ============================================================
+   SCHEDA PERSONAGGIO (dnd-scheda.html)
+   ============================================================ */
+.dnd-sheet {
+  position: relative;
+  background: var(--parch-surface);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 2rem;
+  box-shadow: 0 0 0 1px var(--parch-edge), 0 0 0 8px #18120b, 0 0 0 9px var(--gold-dim), var(--shadow-lg);
+  margin: 2rem 0.6rem 0;
+}
+
+.dnd-sheet h2, .dnd-sheet h3 { font-family: var(--font-rune); color: var(--ink); }
+
+/* Testata */
+.dnd-sheet__head {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 1.75rem;
+  align-items: center;
+  padding-bottom: 1.5rem;
+  border-bottom: 3px double var(--parch-edge);
+}
+
+.dnd-sheet__portrait {
+  width: 180px;
+  height: 220px;
+  object-fit: cover;
+  border: 4px solid #fffaf0;
+  outline: 1px solid var(--parch-edge);
+  box-shadow: 0 4px 12px rgba(42,31,20,0.45);
+  transform: rotate(-2deg);
+  background: #2a2016;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 4.5rem;
+  color: var(--parch-dark);
+}
+
+.dnd-sheet__name {
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: clamp(1.8rem, 4.5vw, 2.8rem);
+  line-height: 1.05;
+  color: var(--blood);
+}
+
+.dnd-sheet__tags {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.25rem 1.25rem;
+  margin-top: 1rem;
+}
+
+.dnd-tag { border-bottom: 1px solid var(--parch-edge); padding: 0.2rem 0; }
+.dnd-tag__value { font-family: var(--font-display); font-size: 1.05rem; color: var(--ink); min-height: 1.4em; }
+.dnd-tag__label {
+  font-family: var(--font-ui);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.dnd-sheet__players {
+  margin-top: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.dnd-sheet__players i { color: var(--blood); margin-right: 0.3rem; }
+
+/* Corpo a tre colonne */
+.dnd-sheet__body {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.dnd-box {
+  border: 2px solid var(--ink-soft);
+  border-radius: 8px;
+  padding: 0.85rem 0.9rem;
+  background: rgba(255,250,235,0.35);
+  margin-bottom: 1.25rem;
+  position: relative;
+}
+
+.dnd-box__title {
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  text-align: center;
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(91,74,54,0.35);
+}
+
+.dnd-box__title--top { margin: 0 0 0.6rem; padding: 0 0 0.5rem; border-top: none; border-bottom: 1px solid rgba(91,74,54,0.35); }
+
+/* Caratteristiche */
+.dnd-abilities { display: flex; flex-direction: column; gap: 0.9rem; }
+
+.dnd-ability {
+  position: relative;
+  border: 2px solid var(--ink-soft);
+  border-radius: 10px 10px 40% 40% / 10px 10px 22% 22%;
+  background: rgba(255,250,235,0.5);
+  text-align: center;
+  padding: 0.45rem 0.3rem 1.3rem;
+  cursor: pointer;
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.dnd-ability:hover { background: rgba(255,250,235,0.9); transform: scale(1.03); }
+
+.dnd-ability__label {
+  font-family: var(--font-ui);
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.dnd-ability__mod {
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: 1.9rem;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.dnd-ability__score {
+  position: absolute;
+  left: 50%;
+  bottom: -0.7rem;
+  transform: translateX(-50%);
+  min-width: 2.6rem;
+  padding: 0.05rem 0.4rem;
+  border: 2px solid var(--ink-soft);
+  border-radius: 1rem;
+  background: var(--parch);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* Liste di tiri (salvezza, abilità) */
+.dnd-rolls { list-style: none; padding: 0; margin: 0; }
+
+.dnd-rolls li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.16rem 0.2rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.dnd-rolls li:hover { background: rgba(122,26,26,0.1); }
+
+.dnd-rolls .pip {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex-shrink: 0;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 50%;
+}
+
+.dnd-rolls li.prof .pip { background: var(--ink); }
+
+.dnd-rolls .val {
+  min-width: 2rem;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--ink-faint);
+  text-align: center;
+}
+
+.dnd-rolls .car { margin-left: auto; font-family: var(--font-ui); font-size: 0.6rem; color: var(--ink-faint); letter-spacing: 0.08em; }
+
+.dnd-mini-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.dnd-mini {
+  border: 2px solid var(--ink-soft);
+  border-radius: 8px;
+  text-align: center;
+  padding: 0.4rem;
+  background: rgba(255,250,235,0.35);
+}
+
+.dnd-mini__val { font-family: var(--font-rune); font-weight: 700; font-size: 1.5rem; line-height: 1.2; }
+.dnd-mini__label { font-family: var(--font-ui); font-size: 0.56rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+
+/* Combattimento */
+.dnd-combat {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.dnd-shield {
+  text-align: center;
+  padding: 0.6rem 0.3rem 0.9rem;
+  border: 2px solid var(--ink-soft);
+  background: rgba(255,250,235,0.45);
+  border-radius: 6px 6px 50% 50% / 6px 6px 30% 30%;
+}
+
+.dnd-shield--rect { border-radius: 8px; padding-bottom: 0.6rem; }
+.dnd-shield--click { cursor: pointer; }
+.dnd-shield--click:hover { background: rgba(255,250,235,0.9); }
+
+.dnd-hp {
+  border: 2px solid var(--ink-soft);
+  border-radius: 8px;
+  padding: 0.75rem;
+  background: rgba(255,250,235,0.35);
+  margin-bottom: 1.25rem;
+}
+
+.dnd-hp__row { display: flex; align-items: center; gap: 0.75rem; }
+
+.dnd-hp__val {
+  flex: 1;
+  text-align: center;
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: 2rem;
+  color: var(--blood);
+}
+
+.dnd-hp__val small { font-size: 0.55em; color: var(--ink-soft); }
+
+.dnd-hp__btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: 2px solid var(--ink-soft);
+  background: var(--parch);
+  color: var(--ink);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.dnd-hp__btn:hover { background: var(--ink); color: var(--parch); }
+
+.dnd-hp__bar {
+  height: 8px;
+  margin-top: 0.6rem;
+  border-radius: 4px;
+  background: rgba(42,31,20,0.2);
+  overflow: hidden;
+}
+
+.dnd-hp__bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--blood), var(--blood-bright)); transition: width var(--transition); }
+
+.dnd-box .dnd-testo { font-size: 0.98rem; line-height: 1.55; }
+.dnd-box .dnd-testo > p:first-child::first-letter { float: none; font-size: inherit; font-family: inherit; color: inherit; padding: 0; }
+.dnd-box .dnd-testo table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.dnd-box .dnd-testo th, .dnd-box .dnd-testo td { border-bottom: 1px solid rgba(91,74,54,0.35); padding: 0.25rem 0.3rem; text-align: left; }
+.dnd-vuoto { font-style: italic; color: var(--ink-faint); font-size: 0.9rem; }
+
+/* Storia e note sotto il corpo */
+.dnd-sheet__lore {
+  margin-top: 0.5rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.dnd-sheet__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.dnd-sheet__stamp {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--blood);
+  border: 3px solid var(--blood);
+  padding: 0.2rem 0.8rem;
+  transform: rotate(8deg);
+  opacity: 0.75;
+}
+
+.dnd-hint-roll {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 1.5rem;
+}
+
+/* ── Responsive ───────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .dnd-sheet__body { grid-template-columns: 110px minmax(0, 1fr); }
+  .dnd-sheet__col3 { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .dnd-sheet { padding: 1.25rem; margin-left: 0.4rem; margin-right: 0.4rem; }
+  .dnd-sheet__head { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .dnd-sheet__tags { grid-template-columns: 1fr 1fr; text-align: left; width: 100%; }
+  .dnd-sheet__portrait { width: 150px; height: 185px; }
+  .dnd-sheet__body { grid-template-columns: 1fr; }
+  .dnd-abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem 0.6rem; }
+  .dnd-sheet__lore { grid-template-columns: 1fr; }
+  .dnd-sheet__stamp { position: static; display: inline-block; margin-bottom: 1rem; }
+  .dnd-form-grid, .dnd-form-grid--3 { grid-template-columns: 1fr; }
+  .dnd-form-grid--6 { grid-template-columns: repeat(3, 1fr); }
+  .modal-box.dnd-modal { padding: 2rem 1.1rem; }
+  .dnd-campagna__heading, .dnd-campagna__body { padding-left: 1.25rem; padding-right: 1.25rem; }
+  .dnd-cronaca { padding-left: 1.6rem; }
+  .dnd-cronaca::before { left: 0.3rem; }
+  .dnd-capitolo::before { left: -1.6rem; }
+  .dnd-capitolo__inner { padding: 1.25rem; }
+}
+
+
+/* ============================================================
+   SEZIONI DELLA CAMPAGNA (linguette) — dnd.html
+   ============================================================ */
+.dnd-sezioni {
+  position: sticky;
+  top: 56px;
+  z-index: 20;
+  display: flex;
+  gap: 0.25rem;
+  margin: 2rem 0 0;
+  padding: 0.4rem;
+  background: rgba(8, 8, 8, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-margin-top: 70px;
+}
+.dnd-sezioni::-webkit-scrollbar { display: none; }
+
+.dnd-sezioni button {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-family: var(--font-rune);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast), background var(--transition-fast);
+}
+.dnd-sezioni button:hover { color: var(--gold); background: var(--gold-glow); }
+.dnd-sezioni button.active { color: var(--text-inverse); background: var(--gold); }
+.dnd-sezioni button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+#dnd-pannello > .dnd-section:first-child { margin-top: 2rem; }
+
+.dnd-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.25rem; }
+.dnd-chips button {
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  padding: 0.35rem 0.85rem;
+  border-radius: 2rem;
+  border: 1px solid var(--border-gold);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.dnd-chips button:hover { color: var(--gold); }
+.dnd-chips button.active { background: var(--gold-dim); color: var(--text-primary); border-color: var(--gold); }
+
+.dnd-tag-nascosto {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.05rem 0.4rem;
+  border: 1px dashed currentColor;
+  border-radius: 2px;
+  opacity: 0.75;
+}
+
+/* ── Mappa interattiva ────────────────────────────────────── */
+.dnd-mappa {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #120e09;
+  box-shadow: 0 0 0 1px var(--parch-edge), 0 0 0 6px #18120b, 0 0 0 7px var(--gold-dim), var(--shadow-lg);
+  margin: 0 0.5rem;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.dnd-mappa.is-dragging { cursor: grabbing; }
+.dnd-mappa.is-editing { cursor: crosshair; box-shadow: 0 0 0 1px var(--parch-edge), 0 0 0 6px #18120b, 0 0 0 7px var(--blood-bright), var(--shadow-lg); }
+
+.dnd-mappa__stage {
+  --z: 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.dnd-mappa__stage.is-animating { transition: transform 0.35s ease; }
+.dnd-mappa__stage > img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+
+.dnd-mappa__controls {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  z-index: 2;
+}
+.dnd-mappa__controls button {
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-gold);
+  background: rgba(8,8,8,0.85);
+  color: var(--gold);
+  cursor: pointer;
+}
+.dnd-mappa__controls button:hover, .dnd-mappa__controls button.active { background: var(--gold); color: var(--text-inverse); }
+
+.dnd-mappa__info {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 3;
+  width: min(360px, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.5rem);
+  overflow-y: auto;
+  padding: 1.1rem 1.2rem 1rem;
+  cursor: default;
+  user-select: text;
+}
+.dnd-mappa__info .dnd-testo { font-size: 0.95rem; line-height: 1.55; }
+.dnd-mappa__info .dnd-testo > p:first-child::first-letter { float: none; font-size: inherit; font-family: inherit; color: inherit; padding: 0; }
+.dnd-mappa__info-close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.6rem;
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.dnd-mappa__info-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.9rem; }
+.dnd-mappa__info-actions .btn { padding: 0.3rem 0.7rem; font-size: 0.68rem; }
+
+.dnd-mappa__hint {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 1rem;
+}
+
+.dnd-legenda {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.4rem;
+}
+.dnd-legenda button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.dnd-legenda button:hover { border-color: var(--border-gold); color: var(--gold); }
+.dnd-legenda .is-nascosto { opacity: 0.65; }
+
+/* ── Filtri del compendio ─────────────────────────────────── */
+.dnd-filtri {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+}
+.dnd-filtri .dnd-chips { margin: 0; }
+.dnd-cerca { position: relative; flex: 1 1 240px; max-width: 380px; }
+.dnd-cerca i { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 0.85rem; }
+.dnd-cerca .form-input { padding-left: 2.3rem; }
+
+.dnd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-family: var(--font-ui);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.5rem;
+  border-radius: 2rem;
+  border: 1px solid currentColor;
+  color: var(--ink-soft);
+}
+.dnd-badge--alleato  { color: #2d6a4f; }
+.dnd-badge--neutrale { color: #6b5a2e; }
+.dnd-badge--ostile   { color: var(--blood-bright); }
+
+/* ── Personaggi incontrati ────────────────────────────────── */
+.dnd-incontri {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem;
+}
+.dnd-incontro {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 0.85rem;
+  border: none;
+  border-left: 4px solid var(--parch-edge);
+  border-radius: var(--radius);
+  background: var(--parch-surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform var(--transition), box-shadow var(--transition);
+  font: inherit;
+}
+.dnd-incontro:hover, .dnd-incontro:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.7); outline: none; }
+.dnd-incontro--alleato { border-left-color: #2d6a4f; }
+.dnd-incontro--ostile  { border-left-color: var(--blood-bright); }
+.dnd-incontro.is-caduto .dnd-incontro__img { filter: grayscale(1); }
+
+.dnd-incontro__img, .dnd-mostro__img { flex-shrink: 0; overflow: hidden; background: #2a2016; display: flex; align-items: center; justify-content: center; }
+.dnd-incontro__img { width: 76px; height: 76px; border-radius: 50%; border: 3px solid #fffaf0; outline: 1px solid var(--parch-edge); }
+.dnd-incontro__img img, .dnd-mostro__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dnd-voce__placeholder { color: var(--parch-dark); font-size: 1.8rem; }
+
+.dnd-incontro__body { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.dnd-incontro__nome { font-family: var(--font-rune); font-weight: 700; font-size: 1.05rem; color: var(--ink); line-height: 1.2; }
+.dnd-incontro__ruolo { font-family: var(--font-display); font-style: italic; color: var(--ink-soft); font-size: 0.95rem; line-height: 1.25; }
+.dnd-incontro__tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.25rem; }
+.dnd-incontro__luogo { font-family: var(--font-mono); font-size: 0.7rem; color: var(--ink-faint); margin-top: 0.15rem; }
+.dnd-incontro__luogo i, .dnd-dettaglio__meta i { margin-right: 0.3rem; color: var(--blood); }
+
+/* ── Bestiario ────────────────────────────────────────────── */
+.dnd-bestiario {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 1.25rem;
+}
+.dnd-mostro {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--parch-surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--parch-edge), 0 0 0 4px #1a120a, 0 0 0 5px var(--blood), var(--shadow);
+  cursor: pointer;
+  font: inherit;
+  transition: transform var(--transition);
+}
+.dnd-mostro:hover, .dnd-mostro:focus-visible { transform: translateY(-4px) rotate(0.4deg); outline: none; }
+.dnd-mostro__img { position: relative; width: 100%; aspect-ratio: 4 / 3; border-bottom: 3px solid var(--blood); }
+.dnd-mostro.is-sconfitto .dnd-mostro__img img { filter: grayscale(0.85) brightness(0.7); }
+.dnd-mostro__gs {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  background: var(--blood);
+  color: #fff3e0;
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 2px;
+}
+.dnd-mostro__stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #ffdede;
+  border: 3px solid #ffdede;
+  padding: 0.1rem 0.7rem;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+}
+.dnd-mostro__body { padding: 0.75rem 0.9rem 0.85rem; display: flex; flex-direction: column; gap: 0.15rem; }
+.dnd-mostro__nome { font-family: var(--font-rune); font-weight: 700; font-size: 1.05rem; color: var(--blood); line-height: 1.2; }
+.dnd-mostro__tipo { font-family: var(--font-display); font-style: italic; font-size: 0.9rem; color: var(--ink-soft); }
+.dnd-mostro__stats { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.4rem; font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink); }
+.dnd-mostro__stats i { color: var(--blood); margin-right: 0.25rem; }
+
+/* ── Dettaglio (modale su pergamena) e blocco statistiche ─── */
+.modal-box.dnd-modal--pergamena {
+  background: var(--parch-surface);
+  color: var(--ink);
+  border-color: var(--parch-edge);
+  max-width: 720px;
+}
+.dnd-modal--pergamena .modal-box__close { color: var(--ink-soft); }
+.dnd-dettaglio__head { display: flex; gap: 1.25rem; align-items: flex-start; }
+.dnd-dettaglio__img {
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 4px solid #fffaf0;
+  outline: 1px solid var(--parch-edge);
+  box-shadow: 0 4px 12px rgba(42,31,20,0.4);
+  cursor: zoom-in;
+}
+.dnd-dettaglio__nome { font-family: var(--font-rune); font-weight: 700; font-size: 1.8rem; color: var(--blood); line-height: 1.1; padding-right: 1.5rem; }
+.dnd-dettaglio__sub { font-family: var(--font-display); font-style: italic; color: var(--ink-soft); margin-top: 0.2rem; }
+.dnd-dettaglio__meta { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-soft); margin-top: 0.45rem; }
+.dnd-dettaglio__meta a { color: var(--blood); }
+.dnd-dettaglio__h {
+  font-family: var(--font-rune);
+  color: var(--blood);
+  font-size: 1.05rem;
+  margin: 1.25rem 0 0.4rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--blood);
+}
+.dnd-dettaglio .dnd-testo { font-size: 1rem; line-height: 1.6; }
+.dnd-dettaglio .dnd-testo > p:first-child::first-letter { float: none; font-size: inherit; font-family: inherit; color: inherit; padding: 0; }
+
+.dnd-statblock { margin-top: 1rem; font-family: var(--font-body); color: var(--ink); }
+.dnd-statblock p { margin: 0.15rem 0; }
+.dnd-statblock strong { font-weight: 700; margin-right: 0.3rem; color: var(--blood); }
+.dnd-statblock__rule {
+  border: none;
+  height: 5px;
+  margin: 0.6rem 0;
+  background: linear-gradient(90deg, var(--blood), var(--blood) 70%, transparent);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.dnd-statblock__car { display: grid; grid-template-columns: repeat(6, 1fr); text-align: center; gap: 0.25rem; font-size: 0.92rem; }
+.dnd-statblock__car strong { display: block; margin: 0; }
+
+.dnd-details > summary {
+  cursor: pointer;
+  font-family: var(--font-rune);
+  font-size: 0.85rem;
+  color: var(--gold);
+  padding-bottom: 1rem;
+}
+.dnd-details[open] > summary { padding-bottom: 0; }
+
+@media (max-width: 640px) {
+  .dnd-sezioni { margin-left: -0.25rem; margin-right: -0.25rem; }
+  .dnd-sezioni button { padding: 0.55rem 0.75rem; font-size: 0.78rem; }
+  .dnd-mappa { margin: 0; }
+  .dnd-incontri { grid-template-columns: 1fr; }
+  .dnd-bestiario { grid-template-columns: repeat(2, 1fr); gap: 0.9rem; }
+  .dnd-dettaglio__head { flex-direction: column; align-items: center; text-align: center; }
+  .dnd-dettaglio__head .dnd-incontro__tags { justify-content: center; }
+  .dnd-dettaglio__nome { padding-right: 0; }
+  .dnd-statblock__car { grid-template-columns: repeat(3, 1fr); row-gap: 0.6rem; }
+  .dnd-mappa__info { left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; max-height: 60%; }
+}
+
+
+/* ============================================================
+   MAPPA A GRAFO
+   ============================================================ */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.dnd-mappa-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0.5rem 1rem;
+}
+.dnd-mappa-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-gold);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.dnd-mappa-tools button:hover { color: var(--gold); }
+.dnd-mappa-tools button.active { background: var(--gold); color: var(--text-inverse); border-color: var(--gold); }
+.dnd-mappa-tools [data-azione="toggle-modifica"].active { background: var(--blood); border-color: var(--blood-bright); color: #fff3e0; }
+.dnd-mappa-tools__hint { flex: 1 1 260px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--gold); }
+
+/* Pergamena di fondo quando la mappa non ha un'immagine */
+.dnd-mappa__stage--pergamena {
+  background:
+    linear-gradient(rgba(91,74,54,0.10) 1px, transparent 1px) 0 0 / 5% 8%,
+    linear-gradient(90deg, rgba(91,74,54,0.10) 1px, transparent 1px) 0 0 / 5% 8%,
+    var(--parch-surface);
+}
+.dnd-mappa__rosa {
+  position: absolute;
+  right: 3%;
+  bottom: 5%;
+  width: 11%;
+  aspect-ratio: 1;
+  opacity: 0.35;
+  pointer-events: none;
+  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%235b4a36'%3E%3Cpolygon points='50,2 56,44 50,50 44,44'/%3E%3Cpolygon points='98,50 56,56 50,50 56,44' opacity='.7'/%3E%3Cpolygon points='50,98 44,56 50,50 56,56' opacity='.7'/%3E%3Cpolygon points='2,50 44,44 50,50 44,56' opacity='.7'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%235b4a36' stroke-width='1.5'/%3E%3Ctext x='50' y='-1' font-size='0' /%3E%3Ctext x='46' y='16' font-family='serif' font-size='9' fill='%235b4a36' transform='translate(0 -6)'%3EN%3C/text%3E%3C/svg%3E");
+}
+
+.dnd-mappa__linee {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dnd-percorso {
+  fill: none;
+  stroke: #5b4a36;
+  stroke-width: calc(3px / var(--z, 1));
+  stroke-linecap: round;
+  transition: stroke var(--transition-fast);
+}
+.dnd-percorso--strada   { stroke: #6b4a26; stroke-width: calc(4px / var(--z, 1)); }
+.dnd-percorso--sentiero { stroke: #6b4a26; stroke-dasharray: 2 6; stroke-width: calc(3px / var(--z, 1)); }
+.dnd-percorso--fiume    { stroke: #3b6a8f; stroke-width: calc(4px / var(--z, 1)); }
+.dnd-percorso--mare     { stroke: #2f4d6e; stroke-dasharray: 10 7; }
+.dnd-percorso--segreto  { stroke: var(--blood); stroke-dasharray: 1 6; stroke-width: calc(3.5px / var(--z, 1)); }
+.dnd-percorso.is-nascosto { opacity: 0.45; }
+.dnd-percorso.is-selected { stroke: var(--gold-bright); filter: drop-shadow(0 0 3px rgba(201,168,76,0.9)); }
+/* Su sfondi fotografici i tracciati servono più visibili */
+.dnd-mappa__stage:not(.dnd-mappa__stage--pergamena) .dnd-percorso { filter: drop-shadow(0 0 2px rgba(255,250,235,0.9)); }
+
+/* Distanze a metà tracciato */
+.dnd-distanza {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--z, 1)));
+  padding: 0.12rem 0.5rem;
+  border-radius: 2rem;
+  border: 1px solid #6b4a26;
+  background: #fbf3df;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(42,31,20,0.35);
+}
+.dnd-distanza--fiume, .dnd-distanza--mare { border-color: #2f4d6e; }
+.dnd-distanza--segreto { border-color: var(--blood); border-style: dashed; }
+.dnd-distanza.is-nascosto { opacity: 0.6; border-style: dashed; }
+.dnd-distanza:hover, .dnd-distanza.is-selected, .dnd-distanza:focus-visible { background: var(--gold); color: var(--text-inverse); outline: none; }
+
+/* Luoghi: pallino con icona + nome */
+.dnd-nodo {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  /* il centro del pallino sta sul punto; non cresce con lo zoom */
+  transform: translate(-50%, -1.2rem) scale(calc(1 / var(--z, 1)));
+  transform-origin: 50% 1.2rem;
+}
+.dnd-nodo__dot {
+  width: 2.4rem;
+  height: 2.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--c, var(--blood));
+  color: #fffaf0;
+  font-size: 0.95rem;
+  border: 3px solid #fffaf0;
+  box-shadow: 0 0 0 1.5px var(--c, var(--blood)), 0 3px 8px rgba(0,0,0,0.5);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+.dnd-nodo__nome {
+  max-width: 9rem;
+  padding: 0 0.35rem;
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: var(--ink);
+  background: rgba(251,243,223,0.85);
+  border-radius: 3px;
+  text-shadow: 0 0 2px #fbf3df;
+}
+.dnd-nodo:hover .dnd-nodo__dot,
+.dnd-nodo:focus-visible .dnd-nodo__dot { transform: scale(1.12); }
+.dnd-nodo:focus-visible { outline: none; }
+.dnd-nodo.is-selected .dnd-nodo__dot { box-shadow: 0 0 0 1.5px var(--c), 0 0 0 6px rgba(201,168,76,0.75), 0 3px 8px rgba(0,0,0,0.5); }
+.dnd-nodo.is-origine .dnd-nodo__dot { animation: dnd-pulsa 1s ease-in-out infinite; }
+.dnd-nodo.is-nascosto { opacity: 0.55; }
+.dnd-nodo.is-nascosto .dnd-nodo__dot { border-style: dashed; }
+@keyframes dnd-pulsa {
+  0%, 100% { box-shadow: 0 0 0 1.5px var(--c), 0 0 0 4px rgba(201,168,76,0.9); }
+  50%      { box-shadow: 0 0 0 1.5px var(--c), 0 0 0 12px rgba(201,168,76,0); }
+}
+
+.dnd-mappa.is-editing.strumento-luoghi { cursor: copy; }
+.dnd-mappa.is-editing.strumento-luoghi .dnd-nodo { cursor: move; }
+.dnd-mappa.is-editing.strumento-percorsi .dnd-nodo { cursor: crosshair; }
+
+/* Pannello del luogo selezionato */
+.dnd-mappa__info { padding: 0; overflow: hidden auto; }
+.dnd-mappa__info-img { display: block; width: 100%; max-height: 170px; object-fit: cover; cursor: zoom-in; border-bottom: 3px double var(--parch-edge); }
+.dnd-mappa__info-body { padding: 1rem 1.15rem 1rem; }
+.dnd-mappa__info-head { display: flex; align-items: center; gap: 0.6rem; padding-right: 1.4rem; margin-bottom: 0.5rem; }
+.dnd-mappa__info-title { font-family: var(--font-rune); font-size: 1.2rem; color: var(--ink); line-height: 1.2; margin: 0; }
+.dnd-mappa__info-close { z-index: 1; background: rgba(251,243,223,0.9); border-radius: 50%; width: 1.8rem; height: 1.8rem; line-height: 1.6rem; font-size: 1.3rem; padding: 0; }
+.dnd-mappa__info-label { font-family: var(--font-ui); font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); margin: 0.9rem 0 0.35rem; }
+.dnd-mappa__distanza { font-family: var(--font-display); font-style: italic; color: var(--blood); margin-bottom: 0.4rem; }
+.dnd-mappa__distanza i { margin-right: 0.4rem; }
+.dnd-mappa__vie { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.dnd-mappa__vie button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  text-align: left;
+  background: rgba(255,250,235,0.5);
+  border: 1px solid rgba(138,118,90,0.4);
+  border-radius: 3px;
+  padding: 0.3rem 0.55rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+.dnd-mappa__vie button:hover { border-color: var(--blood); }
+.dnd-mappa__vie i { color: var(--blood); font-size: 0.75rem; }
+.dnd-mappa__vie span { margin-left: auto; font-style: italic; font-size: 0.82rem; color: var(--ink-faint); text-align: right; }
+
+.dnd-legenda__dot {
+  flex-shrink: 0;
+  width: 1.6rem;
+  height: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--c, var(--blood));
+  color: #fffaf0;
+  font-size: 0.7rem;
+  border: 2px solid #fffaf0;
+}
+
+/* Selettori di icona e colore */
+.dnd-icon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: 0.35rem; }
+.dnd-icon-picker label, .dnd-color-picker label { position: relative; cursor: pointer; }
+.dnd-icon-picker input, .dnd-color-picker input { position: absolute; opacity: 0; pointer-events: none; }
+.dnd-icon-picker span:first-of-type {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+.dnd-icon-picker label:hover span:first-of-type { color: var(--gold); border-color: var(--border-gold); }
+.dnd-icon-picker input:checked + span { background: var(--gold); color: var(--text-inverse); border-color: var(--gold); }
+.dnd-icon-picker input:focus-visible + span, .dnd-color-picker input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+.dnd-color-picker { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.dnd-color-picker span:first-of-type { display: block; width: 2rem; height: 2rem; border-radius: 50%; border: 2px solid var(--bg-elevated); box-shadow: 0 0 0 1px var(--border); }
+.dnd-color-picker input:checked + span { box-shadow: 0 0 0 2px var(--gold); border-color: #fffaf0; }
+
+@media (max-width: 640px) {
+  .dnd-mappa-tools { margin: 0 0 0.75rem; }
+  .dnd-nodo__nome { font-size: 0.65rem; max-width: 6.5rem; }
+  .dnd-nodo__dot { width: 2.1rem; height: 2.1rem; font-size: 0.85rem; }
+}
+
+/* ============================================================
+   LINK TRA LE VOCI ([[Nome]]) E "COMPARE IN"
+   ============================================================ */
+.dnd-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
+  color: var(--blood);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px dotted currentColor;
+}
+.dnd-link i { font-size: 0.72em; opacity: 0.75; }
+.dnd-link:hover { color: var(--blood-bright); border-bottom-style: solid; }
+.dnd-link--mancante { color: var(--ink-faint); font-style: italic; border-bottom: 1px dashed currentColor; cursor: help; }
+/* Sui fondi scuri (copertina campagna) il link prende l'oro */
+.dnd-campagna__body .dnd-link { color: var(--gold); }
+
+.dnd-citati {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-top: 1.1rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed rgba(138,118,90,0.5);
+  font-size: 0.92rem;
+}
+.dnd-citati__label, .dnd-citato__label {
+  font-family: var(--font-ui);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.dnd-citato { margin-top: 1rem; }
+.dnd-citato ul { list-style: none; padding: 0; margin: 0.35rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.dnd-citato a {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--parch-edge);
+  border-radius: 2rem;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  color: var(--blood);
+  background: rgba(255,250,235,0.5);
+}
+.dnd-citato a:hover { border-color: var(--blood); }
+
+/* ── Immagini che accompagnano il racconto ────────────────── */
+.dnd-fig { margin: 0.4rem 0 1rem; }
+.dnd-fig img { display: block; width: 100%; margin: 0; border: 4px solid #fffaf0; outline: 1px solid var(--parch-edge); box-shadow: 0 3px 10px rgba(42,31,20,0.35); cursor: zoom-in; }
+.dnd-fig figcaption { font-family: var(--font-display); font-style: italic; font-size: 0.85rem; color: var(--ink-soft); text-align: center; margin-top: 0.4rem; line-height: 1.3; }
+.dnd-fig--destra   { float: right; width: min(42%, 320px); margin-left: 1.4rem; transform: rotate(1deg); }
+.dnd-fig--sinistra { float: left;  width: min(42%, 320px); margin-right: 1.4rem; transform: rotate(-1deg); }
+.dnd-fig--centro   { width: min(70%, 480px); margin-left: auto; margin-right: auto; }
+.dnd-fig--larga    { clear: both; width: 100%; }
+.dnd-fig--larga img { max-height: 460px; object-fit: cover; }
+.dnd-testo::after { content: ''; display: block; clear: both; }
+.dnd-testo .dnd-fig img { margin: 0; }
+/* Citazioni e titoletti si restringono accanto alle immagini affiancate */
+.dnd-testo blockquote, .dnd-testo h2, .dnd-testo h3 { overflow: hidden; }
+
+.dnd-md-select {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: var(--radius-sm);
+  max-width: 13rem;
+}
+.dnd-form-grid--5 { grid-template-columns: repeat(5, 1fr); }
+.dnd-form-grid--9 { grid-template-columns: repeat(9, 1fr); gap: 0 0.4rem; }
+.dnd-form-grid--9 .form-input { padding-left: 0.4rem; padding-right: 0.2rem; }
+
+/* ============================================================
+   PROSSIMA SESSIONE
+   ============================================================ */
+.dnd-sessione {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  padding: 1.4rem 1.6rem;
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(201,168,76,0.14), transparent 60%),
+    var(--bg-surface);
+  box-shadow: var(--shadow-gold);
+}
+.dnd-sessione--vuota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.dnd-sessione__label { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
+.dnd-sessione__data { font-family: var(--font-rune); font-size: clamp(1.15rem, 2.4vw, 1.45rem); color: var(--text-primary); line-height: 1.2; margin-top: 0.35rem; }
+.dnd-sessione__data::first-letter { text-transform: uppercase; }
+.dnd-sessione__luogo { color: var(--text-secondary); margin-top: 0.4rem; }
+.dnd-sessione__luogo i { color: var(--gold); margin-right: 0.45rem; }
+.dnd-sessione__note { color: var(--text-muted); font-style: italic; font-size: 0.98rem; margin-top: 0.4rem; }
+.dnd-sessione__note a { color: var(--gold); }
+.dnd-sessione__azioni { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.9rem; }
+.dnd-sessione__azioni .btn { padding: 0.35rem 0.8rem; font-size: 0.7rem; }
+
+.dnd-sessione__risposte { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.9rem; }
+.dnd-risposta {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-gold);
+  background: none;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.dnd-risposta:hover { color: var(--text-primary); }
+.dnd-risposta--si.active    { background: #2d6a4f; border-color: #52b788; color: #fff; }
+.dnd-risposta--forse.active { background: #7a6228; border-color: var(--gold); color: #fff; }
+.dnd-risposta--no.active    { background: var(--blood); border-color: var(--blood-bright); color: #fff; }
+
+.dnd-sessione__chi { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.95rem; color: var(--text-secondary); }
+.dnd-sessione__gruppo { display: flex; gap: 0.6rem; align-items: baseline; }
+.dnd-sessione__conta { flex-shrink: 0; min-width: 2.6rem; font-family: var(--font-mono); font-size: 0.8rem; }
+.dnd-sessione__conta i { margin-right: 0.3rem; }
+.dnd-sessione__gruppo--si    .dnd-sessione__conta { color: #52b788; }
+.dnd-sessione__gruppo--forse .dnd-sessione__conta { color: var(--gold); }
+.dnd-sessione__gruppo--no    .dnd-sessione__conta { color: var(--blood-bright); }
+
+/* ============================================================
+   TESORO E INVENTARIO
+   ============================================================ */
+.dnd-borsa { padding: 1.5rem 1.75rem; }
+.dnd-borsa__monete { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem 2rem; }
+.dnd-moneta { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; min-width: 4.5rem; }
+.dnd-moneta__disco {
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-rune);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: rgba(42,31,20,0.75);
+  background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), var(--moneta);
+  border: 2px solid rgba(42,31,20,0.35);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18), 0 2px 5px rgba(42,31,20,0.4);
+}
+.dnd-moneta__val { font-family: var(--font-rune); font-weight: 700; font-size: 1.4rem; color: var(--ink); }
+.dnd-moneta__label { font-family: var(--font-ui); font-size: 0.58rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+.dnd-borsa__totale { text-align: center; margin-top: 1rem; font-family: var(--font-display); color: var(--ink-soft); }
+.dnd-borsa__totale strong { color: var(--blood); }
+.dnd-borsa__note { text-align: center; font-style: italic; color: var(--ink-soft); margin-top: 0.3rem; }
+.dnd-borsa__movimento {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(138,118,90,0.4);
+}
+.dnd-borsa__movimento .form-input, .dnd-borsa__movimento .form-select { width: auto; background: #fffaf0; color: var(--ink); border-color: var(--parch-edge); }
+.dnd-borsa__movimento .form-input { width: 7rem; }
+.dnd-borsa__movimento .btn { padding: 0.45rem 0.9rem; font-size: 0.72rem; }
+
+.dnd-oggetti { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.85rem; }
+.dnd-oggetto {
+  position: relative;
+  display: flex;
+  gap: 0.85rem;
+  padding: 0.85rem 2.4rem 0.85rem 0.85rem;
+  border-radius: var(--radius);
+  background: var(--parch-surface);
+  color: var(--ink);
+  border-left: 4px solid var(--parch-edge);
+  box-shadow: var(--shadow);
+}
+.dnd-oggetto--magico { border-left-color: #2f6e8f; }
+.dnd-rarita--non-comune  { border-left-color: #2d6a4f; }
+.dnd-rarita--raro        { border-left-color: #2f4d8f; }
+.dnd-rarita--molto-raro  { border-left-color: #5a2d8f; }
+.dnd-rarita--leggendario { border-left-color: #b8860b; }
+.dnd-rarita--artefatto   { border-left-color: var(--blood-bright); }
+.dnd-oggetto__img, .dnd-oggetto__icona { flex-shrink: 0; width: 3.4rem; height: 3.4rem; border-radius: var(--radius); }
+.dnd-oggetto__img { object-fit: cover; border: 2px solid #fffaf0; outline: 1px solid var(--parch-edge); }
+.dnd-oggetto__icona { display: flex; align-items: center; justify-content: center; background: #2a2016; color: var(--parch-dark); font-size: 1.3rem; }
+.dnd-oggetto--magico .dnd-oggetto__icona { color: #9fd3ef; }
+.dnd-oggetto__body { min-width: 0; }
+.dnd-oggetto__nome { font-family: var(--font-rune); font-size: 1rem; color: var(--ink); line-height: 1.25; }
+.dnd-oggetto__qta { font-family: var(--font-mono); font-size: 0.8rem; color: var(--blood); }
+.dnd-oggetto__meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; font-family: var(--font-display); font-style: italic; font-size: 0.85rem; color: var(--ink-soft); }
+.dnd-rarita { text-transform: capitalize; color: #2f4d8f; font-weight: 600; }
+.dnd-oggetto .dnd-testo { font-size: 0.92rem; line-height: 1.5; margin-top: 0.35rem; }
+.dnd-oggetto .dnd-testo > p:first-child::first-letter { float: none; font-size: inherit; font-family: inherit; color: inherit; padding: 0; }
+.dnd-oggetto__edit {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  border: 1px solid var(--parch-edge);
+  background: rgba(255,250,235,0.7);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.dnd-oggetto__edit:hover { background: var(--ink); color: var(--parch); }
+
+/* ============================================================
+   CRONOLOGIA
+   ============================================================ */
+.dnd-tempo { list-style: none; padding: 0; margin: 0; position: relative; }
+.dnd-tempo::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, var(--gold-dim) 3%, var(--gold-dim) 97%, transparent);
+}
+.dnd-tempo__epoca { position: relative; text-align: center; margin: 2rem 0 1.5rem; }
+.dnd-tempo__epoca span {
+  position: relative;
+  display: inline-block;
+  padding: 0.35rem 1.2rem;
+  background: var(--bg-root);
+  border: 1px solid var(--gold-dim);
+  border-radius: 2rem;
+  font-family: var(--font-rune);
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+.dnd-tempo__voce { position: relative; width: 50%; padding: 0 2.5rem 2rem 0; }
+.dnd-tempo__voce:nth-child(even of .dnd-tempo__voce) { margin-left: 50%; padding: 0 0 2rem 2.5rem; }
+.dnd-tempo__punto {
+  position: absolute;
+  top: 0.9rem;
+  right: -1.1rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--blood);
+  color: #fffaf0;
+  font-size: 0.85rem;
+  border: 3px solid var(--bg-root);
+  box-shadow: 0 0 0 1px var(--gold-dim);
+  z-index: 1;
+}
+.dnd-tempo__voce:nth-child(even of .dnd-tempo__voce) .dnd-tempo__punto { right: auto; left: -1.1rem; }
+.dnd-tempo__voce.is-nascosto .dnd-tempo__carta { opacity: 0.7; outline: 1px dashed var(--blood); }
+.dnd-tempo__voce.is-focus .dnd-tempo__carta { box-shadow: 0 0 0 3px var(--gold), var(--shadow); }
+.dnd-tempo__img { display: block; width: 100%; max-height: 220px; object-fit: cover; cursor: zoom-in; border-bottom: 3px double var(--parch-edge); }
+.dnd-tempo__body { padding: 1rem 1.2rem 1.1rem; }
+.dnd-tempo__titolo { font-family: var(--font-rune); font-size: 1.2rem; color: var(--ink); line-height: 1.25; margin: 0.25rem 0 0.4rem; }
+.dnd-tempo__body .dnd-testo { font-size: 0.98rem; line-height: 1.6; }
+.dnd-tempo__body .dnd-testo > p:first-child::first-letter { float: none; font-size: inherit; font-family: inherit; color: inherit; padding: 0; }
+.dnd-tempo__cap { margin-top: 0.6rem; font-family: var(--font-display); font-size: 0.92rem; }
+.dnd-tempo__cap i { color: var(--blood); margin-right: 0.4rem; }
+.dnd-tempo__cap a { color: var(--blood); }
+.dnd-tempo__azioni { display: flex; gap: 0.35rem; margin-top: 0.8rem; }
+.dnd-tempo__azioni .btn { padding: 0.25rem 0.6rem; font-size: 0.68rem; }
+
+/* ============================================================
+   SCHEDA: incantesimi, monete, campi da compilare a penna
+   ============================================================ */
+.dnd-solo-stampa { display: none; }
+.dnd-righe { display: none; }
+.dnd-box--scrivi { min-height: 6rem; }
+
+.dnd-campi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.7rem; }
+.dnd-campo { display: flex; flex-direction: column; gap: 0.15rem; }
+.dnd-campo__label { font-family: var(--font-ui); font-size: 0.56rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+.dnd-campo__val { font-family: var(--font-display); font-size: 1rem; }
+.dnd-campo__linea { display: block; height: 1.4rem; border-bottom: 1px solid var(--ink-faint); }
+.dnd-campo__val + .dnd-campo__linea { display: none; }
+
+.dnd-morte { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; align-items: center; margin-top: 0.75rem; font-family: var(--font-display); font-size: 0.92rem; }
+.dnd-cerchio { display: inline-block; width: 0.85rem; height: 0.85rem; margin-left: 0.25rem; border: 1.5px solid var(--ink-soft); border-radius: 50%; vertical-align: middle; }
+
+.dnd-monete { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
+.dnd-monete__voce { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+.dnd-monete__abbr {
+  width: 2rem; height: 2rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-rune); font-weight: 700; font-size: 0.7rem; color: rgba(42,31,20,0.8);
+  border: 1.5px solid rgba(42,31,20,0.4);
+}
+.dnd-monete__voce--mp .dnd-monete__abbr { background: #cfd6dc; }
+.dnd-monete__voce--mo .dnd-monete__abbr { background: #e8c56a; }
+.dnd-monete__voce--me .dnd-monete__abbr { background: #c9c08a; }
+.dnd-monete__voce--ma .dnd-monete__abbr { background: #c8c8c8; }
+.dnd-monete__voce--mr .dnd-monete__abbr { background: #c8844a; }
+.dnd-monete__val { font-family: var(--font-rune); font-weight: 700; font-size: 1.1rem; }
+.dnd-monete .dnd-campo__linea { width: 100%; display: none; }
+
+.dnd-sheet__pagina2 { margin-top: 1.5rem; }
+.dnd-magia__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
+.dnd-mini__val--testo { font-size: 1.05rem; line-height: 2.1; }
+.dnd-magia__grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.5rem; }
+.dnd-magia__h { font-family: var(--font-rune); font-size: 0.95rem; color: var(--blood); border-bottom: 1px solid var(--blood); padding-bottom: 0.15rem; margin: 0.5rem 0 0.5rem; }
+.dnd-slot { border-collapse: collapse; width: 100%; font-family: var(--font-display); }
+.dnd-slot th { width: 2.2rem; text-align: left; font-family: var(--font-rune); color: var(--ink-soft); padding: 0.2rem 0; }
+.dnd-slot td { padding: 0.2rem 0; }
+.dnd-slot td .dnd-cerchio { width: 1rem; height: 1rem; margin: 0 0.3rem 0 0; }
+.dnd-slot .dnd-campo__linea { display: none; }
+
+@media (max-width: 640px) {
+  .dnd-sessione { grid-template-columns: 1fr; padding: 1.2rem; }
+  .dnd-tempo::before { left: 1.1rem; }
+  .dnd-tempo__voce, .dnd-tempo__voce:nth-child(even of .dnd-tempo__voce) { width: auto; margin-left: 0; padding: 0 0 1.5rem 3rem; }
+  .dnd-tempo__punto, .dnd-tempo__voce:nth-child(even of .dnd-tempo__voce) .dnd-tempo__punto { left: 0; right: auto; }
+  .dnd-tempo__epoca { text-align: left; }
+  .dnd-fig--destra, .dnd-fig--sinistra { float: none; width: 100%; margin: 0.6rem 0 1rem; transform: none; }
+  .dnd-oggetti { grid-template-columns: 1fr; }
+  .dnd-magia__grid, .dnd-campi { grid-template-columns: 1fr; }
+  .dnd-form-grid--5 { grid-template-columns: repeat(3, 1fr); }
+  .dnd-form-grid--9 { grid-template-columns: repeat(5, 1fr); }
+}
+
+
+
+/* ============================================================
+   STAMPA DELLA SCHEDA — foglio dedicato #dnd-stampa (dnd-scheda.js)
+   Due pagine A4 ad altezza fissa, solo bordi e testo: si stampa bene
+   anche con "Grafica di sfondo" disattivata.
+   ============================================================ */
+.dnd-stampa { display: none; }
+
+@media print {
+  @page { size: A4 portrait; margin: 8mm; }
+
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  body::before, body::after { display: none !important; content: none !important; }
+  body > *:not(.dnd-stampa) { display: none !important; }
+
+  .dnd-stampa {
+    display: block;
+    color: #111;
+    font-family: 'Crimson Text', Georgia, serif;
+    font-size: 8.6pt;
+    line-height: 1.25;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .dnd-stampa * { box-sizing: border-box; box-shadow: none !important; text-shadow: none !important; filter: none !important; }
+  .dnd-stampa strong, .dnd-stampa b, .dnd-stampa em, .dnd-stampa a, .dnd-stampa li::marker { color: #111 !important; }
+
+  /* Ogni pagina è alta esattamente un A4 (meno i margini) e taglia l'eccesso */
+  .st-pagina {
+    height: 280mm;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5mm;
+    break-after: page;
+    page-break-after: always;
+  }
+  .st-pagina:last-child { break-after: auto; page-break-after: auto; }
+
+  /* Testata */
+  .st-head { display: grid; grid-template-columns: 62mm 1fr; gap: 4mm; align-items: end; flex: none; }
+  .st-nome { border-bottom: 0.4mm solid #111; padding-bottom: 1mm; }
+  .st-nome span { display: block; font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 17pt; line-height: 1.1; }
+  .st-nome small, .st-campo__label, .st-titolo, .st-mini__label, .st-car__label {
+    font-family: 'Inter', Arial, sans-serif; font-size: 5.6pt; letter-spacing: 0.08em; text-transform: uppercase; color: #444;
+  }
+  .st-head__campi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5mm 3mm; border: 0.35mm solid #111; border-radius: 2mm; padding: 1.5mm 3mm; }
+  .st-head__campi--3 { grid-template-columns: repeat(3, 1fr); }
+  .st-campo { display: flex; flex-direction: column; }
+  .st-campo__val { min-height: 4.6mm; border-bottom: 0.25mm solid #888; font-size: 9pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st-head--mini .st-nome span { font-size: 13pt; }
+
+  /* Riquadri */
+  .st-box { border: 0.35mm solid #111; border-radius: 2mm; padding: 1.6mm 2.2mm; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .st-titolo {
+    margin: 0 0 1mm; text-align: center; flex: none;
+    font-family: 'Cinzel', Georgia, serif !important; font-weight: 700; font-size: 6.6pt !important;
+    letter-spacing: 0.12em !important; color: #111 !important;
+  }
+  .st-titolo::before { content: '✦ '; font-size: 5pt; color: #7a1a1a; }
+  .st-titolo::after  { content: ' ✦'; font-size: 5pt; color: #7a1a1a; }
+  .st-titolo--sotto { margin: 1mm 0 0; order: 99; }
+  .st-testo { flex: none; font-size: 8.2pt; line-height: 1.25; }
+  .st-testo p, .st-testo ul, .st-testo ol { margin: 0 0 0.8mm; }
+  .st-testo ul, .st-testo ol { padding-left: 4mm; }
+  .st-testo h1, .st-testo h2, .st-testo h3, .st-testo h4 { font-size: 8.6pt; margin: 0.8mm 0; }
+  .st-testo a { color: #111 !important; text-decoration: none; border: none; font-weight: 600; }
+  .st-testo a i { display: none; }
+  .st-righe { flex: 1 1 auto; overflow: hidden; min-height: 0; }
+  .st-righe > div { height: 5.6mm; border-bottom: 0.25mm solid #999; }
+  .st-riempi { flex: 1 1 0; }
+
+  /* Corpo pagina 1: caratteristiche | abilità | combattimento */
+  .st-corpo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 25mm 62mm 1fr; gap: 3mm; }
+  .st-col { display: flex; flex-direction: column; gap: 2.5mm; min-height: 0; }
+
+  .st-car {
+    display: flex; flex-direction: column; align-items: center;
+    border: 0.35mm solid #111; border-radius: 2mm 2mm 7mm 7mm;
+    padding: 1.2mm 1mm 1.6mm; flex: none;
+  }
+  .st-car__label { font-size: 5.2pt; letter-spacing: 0.04em; }
+  .st-car__mod { font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 15pt; line-height: 1.15; }
+  .st-car__val { border: 0.3mm solid #111; border-radius: 3mm; padding: 0 2.5mm; font-family: 'Courier New', monospace; font-weight: 700; font-size: 8pt; }
+
+  .st-mini { border: 0.35mm solid #111; border-radius: 2mm; padding: 1mm; text-align: center; display: flex; flex-direction: column; align-items: center; flex: none; }
+  .st-mini__val { font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 12pt; line-height: 1.2; min-height: 5.5mm; }
+  .st-mini__val--piccolo { font-size: 9pt; line-height: 1.9; }
+  .st-mini__label { font-size: 5pt; }
+  .st-mini--scudo { border-radius: 2mm 2mm 8mm 8mm; }
+
+  .st-lista { list-style: none; margin: 0; padding: 0; }
+  .st-lista li { display: flex; align-items: center; gap: 1.4mm; height: 4.75mm; font-size: 8.3pt; border-bottom: 0.2mm solid #ddd; }
+  .st-lista li:last-child { border-bottom: none; }
+  .st-lista small { margin-left: auto; font-family: 'Inter', Arial, sans-serif; font-size: 5.2pt; color: #666; }
+  .st-pallino { width: 2.6mm; height: 2.6mm; border: 0.3mm solid #111; border-radius: 50%; flex: none; }
+  .st-pallino.pieno { background: #111; }
+  .st-num { width: 6mm; text-align: center; border-bottom: 0.3mm solid #111; font-family: 'Courier New', monospace; font-weight: 700; font-size: 7.8pt; flex: none; }
+
+  .st-tris { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5mm; flex: none; }
+  .st-pf { flex: none; }
+  .st-pf__max { font-size: 8pt; text-align: right; border-bottom: 0.25mm solid #888; padding-bottom: 0.6mm; }
+  .st-pf__vuoto { height: 15mm; }
+  .st-pf__vuoto--basso { height: 9mm; }
+  .st-pf__vuoto--mini { height: 5mm; border-bottom: 0.25mm solid #888; }
+  .st-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm; flex: none; }
+  .st-dadi { font-size: 8pt; }
+  .st-morte { display: flex; align-items: center; gap: 1.2mm; font-size: 8pt; margin: 0.6mm 0; }
+  .st-morte span:first-child { width: 15mm; }
+  .st-cerchio { display: inline-block; width: 3.4mm; height: 3.4mm; border: 0.3mm solid #111; border-radius: 50%; flex: none; margin-right: 0.8mm; }
+
+  .st-monete { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; }
+  .st-moneta { display: flex; flex-direction: column; align-items: center; gap: 0.4mm; }
+  .st-moneta__abbr { width: 7mm; height: 7mm; border: 0.3mm solid #111; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Cinzel', Georgia, serif; font-weight: 700; font-size: 6.5pt; }
+  .st-moneta__val { font-weight: 700; min-height: 3.6mm; }
+  .st-moneta__riga { width: 100%; height: 5mm; border-bottom: 0.25mm solid #888; }
+  .st-moneta small { font-family: 'Inter', Arial, sans-serif; font-size: 5pt; text-transform: uppercase; color: #555; }
+
+  /* Pagina 2: magia in alto, tratti e note in basso */
+  .st-magia { flex: 0 0 118mm; display: grid; grid-template-columns: 70mm 1fr; gap: 3mm; min-height: 0; }
+  .st-magia__sx { display: flex; flex-direction: column; gap: 2.5mm; min-height: 0; }
+  .st-trucchetti { flex: 1 1 0; }
+  .st-incantesimi .st-righe > div { height: 5.4mm; }
+  .st-slot { width: 100%; border-collapse: collapse; }
+  .st-slot th { width: 7mm; text-align: left; font-family: 'Cinzel', Georgia, serif; font-size: 8.5pt; }
+  .st-slot td { height: 6.2mm; border-bottom: 0.25mm solid #999; }
+  .st-slot__cerchi { white-space: nowrap; width: 26mm; }
+  .st-nota { margin: 1mm 0 0; font-size: 6.4pt; font-style: italic; color: #555; }
+
+  .st-fondo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .st-fondo__dx { display: flex; flex-direction: column; gap: 2.5mm; min-height: 0; }
+
+  /* ── Personalizzazione della Setta ─────────────────────────── */
+  /* Cornice doppia della pergamena, con ornamenti agli angoli */
+  .st-pagina {
+    position: relative;
+    border: 0.9mm double #111;
+    padding: 3.5mm 4mm 3mm;
+  }
+  .st-angolo { position: absolute; width: 7mm; height: 7mm; border: 0.35mm solid #7a1a1a; }
+  .st-angolo::after { content: '✦'; position: absolute; font-size: 6pt; color: #7a1a1a; line-height: 1; }
+  .st-angolo--nw { top: 1mm; left: 1mm; border-right: none; border-bottom: none; }
+  .st-angolo--ne { top: 1mm; right: 1mm; border-left: none; border-bottom: none; }
+  .st-angolo--sw { bottom: 1mm; left: 1mm; border-right: none; border-top: none; }
+  .st-angolo--se { bottom: 1mm; right: 1mm; border-left: none; border-top: none; }
+  .st-angolo--nw::after { top: 1mm; left: 1mm; }
+  .st-angolo--ne::after { top: 1mm; right: 1mm; }
+  .st-angolo--sw::after { bottom: 1mm; left: 1mm; }
+  .st-angolo--se::after { bottom: 1mm; right: 1mm; }
+
+  /* Sigillo: tre cerchi concentrici e la stella, come il logo */
+  .st-sigillo {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    width: 7mm; height: 7mm; border-radius: 50%; flex: none;
+    border: 0.35mm solid #8a6a1c; box-shadow: inset 0 0 0 0.6mm #fff, inset 0 0 0 0.85mm #8a6a1c !important;
+  }
+  .st-sigillo img { width: 58%; height: 58%; object-fit: contain; }
+  .st-sigillo--grande { width: 15mm; height: 15mm; }
+  .st-sigillo--timbro { width: 19mm; height: 19mm; border-style: dashed; opacity: 0.55; }
+
+  /* Fascia in alto: Setta · titolo del foglio · campagna */
+  .st-fascia {
+    flex: none; display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; gap: 2mm;
+    padding-bottom: 1.2mm; border-bottom: 0.25mm solid #7a1a1a;
+    font-family: 'Cinzel', Georgia, serif; font-size: 6.8pt; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .st-fascia__setta { font-weight: 700; }
+  .st-fascia__titolo { color: #7a1a1a !important; font-weight: 700; font-size: 7.6pt; text-align: center; }
+  .st-fascia__campagna { text-align: right; font-style: italic; text-transform: none; letter-spacing: 0.02em; font-family: 'Crimson Text', Georgia, serif; font-size: 8.5pt; }
+
+  /* Testata con ritratto accanto al nome */
+  .st-head--ritratto { grid-template-columns: 25mm 58mm 1fr; align-items: stretch; }
+  .st-head--ritratto .st-nome { align-self: end; }
+  .st-ritratto {
+    height: 31mm; border: 0.9mm double #111; border-radius: 1.5mm; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm;
+  }
+  .st-ritratto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .st-ritratto--vuoto small { font-family: 'Inter', Arial, sans-serif; font-size: 5pt; text-transform: uppercase; letter-spacing: 0.1em; color: #888; }
+  .st-nome span { font-size: 18pt; }
+  .st-nome { border-bottom-width: 0.6mm; }
+
+  /* Firma e sigillo del Master */
+  .st-giuramento { flex: none; flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 3mm; padding: 2mm 3mm; }
+  .st-giuramento__firma { flex: 1; display: flex; flex-direction: column; gap: 0.6mm; }
+  .st-giuramento__riga { height: 9mm; border-bottom: 0.3mm solid #111; }
+  .st-giuramento small { font-family: 'Inter', Arial, sans-serif; font-size: 5pt; text-transform: uppercase; letter-spacing: 0.1em; color: #444; }
+  .st-giuramento__timbro { display: flex; flex-direction: column; align-items: center; gap: 0.6mm; }
+
+  /* Piè di pagina */
+  .st-piede {
+    flex: none; display: flex; justify-content: space-between; align-items: center;
+    padding-top: 1mm; border-top: 0.25mm solid #7a1a1a;
+    font-family: 'Cinzel', Georgia, serif; font-size: 6pt; letter-spacing: 0.1em; text-transform: uppercase; color: #333;
+  }
+  .st-piede span:nth-child(2) { font-family: 'Crimson Text', Georgia, serif; font-style: italic; text-transform: none; letter-spacing: 0.02em; font-size: 7.5pt; color: #7a1a1a !important; }
+
+  /* Tocchi di colore (inchiostro rosso) sui valori principali */
+  .st-car { border-width: 0.45mm; }
+  .st-car__mod, .st-mini__val { color: #111; }
+  .st-car__label { color: #7a1a1a !important; font-weight: 600; }
+  .st-pallino.pieno { background: #7a1a1a; border-color: #7a1a1a; }
+
+  .st-note { min-height: 40mm; }
+  .st-duo .st-titolo { font-size: 5.6pt !important; letter-spacing: 0.05em !important; white-space: nowrap; }
+}

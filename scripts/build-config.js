@@ -70,6 +70,27 @@ function main() {
   }
 
   fs.writeFileSync(OUTPUT_FILE, template);
+
+  // Stessi valori per la funzione delle anteprime WhatsApp (api/anteprima.js),
+  // che gira sul server di Vercel e non può leggere js/config.js
+  const valore = nome => process.env[nome] || fromEnvFile[nome] || '';
+  fs.writeFileSync(path.join(ROOT, 'api', '_config.js'),
+    '// Generato da scripts/build-config.js — non modificare e non versionare.\n' +
+    `module.exports = ${JSON.stringify({ supabaseUrl: valore('SUPABASE_URL'), supabaseAnonKey: valore('SUPABASE_ANON_KEY') }, null, 2)};\n`);
+
+  // Solo durante il deploy (CI): le anteprime dei link vogliono l'indirizzo
+  // completo dell'immagine, quindi og:image="/img/..." diventa "https://sito/img/..."
+  const siteUrl = valore('SITE_URL').replace(/\/$/, '');
+  if (process.env.CI && siteUrl) {
+    let pagine = 0;
+    fs.readdirSync(ROOT).filter(f => f.endsWith('.html')).forEach(f => {
+      const file = path.join(ROOT, f);
+      const html = fs.readFileSync(file, 'utf8');
+      const nuovo = html.replace(/(<meta property="og:image" content=")\//g, `$1${siteUrl}/`);
+      if (nuovo !== html) { fs.writeFileSync(file, nuovo); pagine++; }
+    });
+    console.log(`[build-config] og:image resa assoluta (${siteUrl}) in ${pagine} pagine.`);
+  }
   console.log(`[build-config] js/config.js generato (${sostituiti}/${Object.keys(PLACEHOLDERS).length} valori sostituiti).`);
   if (sostituiti < Object.keys(PLACEHOLDERS).length) {
     console.log('[build-config] I placeholder mancanti restano tali: il sito userà i fallback statici / la modalità demo per quelle funzionalità.');

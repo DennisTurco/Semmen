@@ -14,23 +14,52 @@
     burger.setAttribute('aria-expanded', open);
   });
 
-  // Chiudi cliccando fuori
+  function chiudi() {
+    menu.classList.remove('is-open');
+    burger.classList.remove('is-open');
+    burger.setAttribute('aria-expanded', 'false');
+  }
+
+  // Chiudi cliccando fuori, scegliendo una voce o con Esc
   document.addEventListener('click', e => {
-    if (!burger.contains(e.target) && !menu.contains(e.target)) {
-      menu.classList.remove('is-open');
-      burger.classList.remove('is-open');
-      burger.setAttribute('aria-expanded', 'false');
-    }
+    if (!burger.contains(e.target) && !menu.contains(e.target)) chiudi();
   });
+  menu.addEventListener('click', e => { if (e.target.closest('.navbar__nav a')) chiudi(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && menu.classList.contains('is-open')) { chiudi(); burger.focus(); }
+  });
+})();
+
+/* ── Pulsante "torna su" nelle pagine lunghe ────────────────── */
+(function initTornaSu() {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'torna-su';
+  btn.setAttribute('aria-label', 'Torna in cima alla pagina');
+  btn.textContent = '↑';
+  btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  document.addEventListener('DOMContentLoaded', () => document.body.appendChild(btn));
+  window.addEventListener('scroll', () => {
+    btn.classList.toggle('is-visible', window.scrollY > window.innerHeight * 1.5);
+  }, { passive: true });
 })();
 
 /* ── Navigazione attiva ─────────────────────────────────────── */
 (function markActiveNav() {
   const links = document.querySelectorAll('.navbar__nav a');
-  const path  = location.pathname.split('/').pop() || 'index.html';
+  // Le sottopagine accendono la voce della sezione a cui appartengono
+  const SEZIONE = {
+    'dnd-scheda.html': 'dnd.html',
+    'dettaglio-evento.html': 'eventi.html',
+  };
+  const file  = location.pathname.split('/').pop() || 'index.html';
+  const path  = SEZIONE[file] || file;
   links.forEach(a => {
     const href = a.getAttribute('href').split('/').pop();
-    if (href === path) a.classList.add('active');
+    if (href === path) {
+      a.classList.add('active');
+      if (href === file) a.setAttribute('aria-current', 'page');
+    }
     // Segna flag audio quando si clicca "Candidati"
     if (href === 'candidatura.html') {
       a.addEventListener('click', () => {
@@ -260,6 +289,29 @@ function urlSito(pagina) {
   return new URL(pagina, location.href).href;
 }
 
+/* ── Notifiche email (Edge Function semmen-notifica) ──────────
+   inviaNotifica({ evento_id }) oppure inviaNotifica({ capitolo_id }).
+   Il contenuto è già salvato: un errore qui lo segnala soltanto. */
+async function inviaNotifica(body, nome) {
+  showToast(`Invio email per "${nome}" in corso...`, 'info');
+  const { data, error } = await SemmenAuth.client.functions.invoke('semmen-notifica', { body });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch (_) { /* risposta non JSON */ }
+    showToast(`Salvato, ma email non inviate: ${msg}`, 'error');
+    return;
+  }
+  showToast(`Email inviate a ${data.inviate} utenti.`);
+}
+
+/* Link brevi con anteprima per WhatsApp (api/anteprima.js su Vercel):
+   linkCondivisione('e', idEvento, 'dettaglio-evento.html#id').
+   In locale la funzione non c'è: si usa il link alla pagina normale. */
+function linkCondivisione(lettera, id, paginaNormale) {
+  const locale = location.protocol === 'file:' || /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(location.hostname);
+  return locale ? urlSito(paginaNormale) : `${location.origin}/${lettera}/${id}`;
+}
+
 function condividiWhatsApp(testo) {
   window.open(`https://wa.me/?text=${encodeURIComponent(testo)}`, '_blank', 'noopener');
 }
@@ -422,4 +474,60 @@ function showToast(message, type = 'success') {
   });
 
   document.documentElement.addEventListener('pointerleave', () => torch.classList.remove('is-on'));
+})();
+
+
+/* ── App installabile (PWA) ──────────────────────────────────────
+   Registra il service worker (sw.js) e, una volta sola, propone di
+   installare il sito come app: con il pulsante del browser dove c'è
+   (Android/Chrome/Edge), con le istruzioni su iPhone/iPad. */
+(function initApp() {
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(err => console.warn('[PWA] service worker:', err));
+    });
+  }
+
+  const giaApp = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (giaApp) return;
+
+  const CHIAVE = 'semmen_app_rifiutata';
+  const rifiutata = () => {
+    try { return Date.now() - Number(localStorage.getItem(CHIAVE) || 0) < 30 * 86400e3; } catch (_) { return false; }
+  };
+  const ricordaRifiuto = () => { try { localStorage.setItem(CHIAVE, String(Date.now())); } catch (_) { /* niente storage */ } };
+
+  function mostraBanner(testo, conPulsante, onInstalla) {
+    if (rifiutata() || document.querySelector('.app-install')) return;
+    const box = document.createElement('div');
+    box.className = 'app-install';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', "Installa l'app");
+    box.innerHTML = `
+      <img src="img/app/icon-192.png" alt="" width="44" height="44">
+      <p class="app-install__testo"></p>
+      ${conPulsante ? '<button type="button" class="btn btn--primary app-install__ok">Installa</button>' : ''}
+      <button type="button" class="app-install__chiudi" aria-label="Non ora">&times;</button>`;
+    box.querySelector('.app-install__testo').textContent = testo;
+    box.querySelector('.app-install__chiudi').addEventListener('click', () => { ricordaRifiuto(); box.remove(); });
+    box.querySelector('.app-install__ok')?.addEventListener('click', async () => { box.remove(); await onInstalla(); });
+    document.body.appendChild(box);
+    requestAnimationFrame(() => box.classList.add('is-visible'));
+  }
+
+  // Android, Chrome, Edge: il browser offre l'installazione
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    setTimeout(() => mostraBanner("Installa l'app della Setta: icona sul telefono e pagine anche offline.", true, async () => {
+      e.prompt();
+      const { outcome } = await e.userChoice;
+      if (outcome !== 'accepted') ricordaRifiuto();
+    }), 4000);
+  });
+
+  // iPhone / iPad (Safari non ha il pulsante): istruzioni
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  if (ios) {
+    setTimeout(() => mostraBanner('Aggiungi la Setta alla schermata Home: tocca Condividi ⬆︎ e poi "Aggiungi a Home".', false), 6000);
+  }
 })();

@@ -77,7 +77,7 @@ let currentProfile = null;
   const condividi = document.getElementById('evento-condividi');
   condividi.classList.remove('hidden');
   condividi.addEventListener('click', () => {
-    condividiWhatsApp(`${evento.titolo} — ${dataEventoTesto(ev)}\nAderisci o guarda le foto: ${urlSito(`dettaglio-evento.html#${evento.id}`)}`);
+    condividiWhatsApp(`${evento.titolo} — ${dataEventoTesto(ev)}\nAderisci o guarda le foto: ${linkCondivisione('e', evento.id, `dettaglio-evento.html#${evento.id}`)}`);
   });
 
   if (calcolaStatoEvento(evento.data, evento.data_fine) !== 'Passato') {
@@ -116,7 +116,7 @@ async function loadPartecipanti() {
     return `
       <div class="list-row">
         <div>
-          <p class="list-row__title">${nome}</p>
+          <p class="list-row__title"><a class="link-profilo" href="profilo.html?id=${p.user_id}">${escapeHtml(nome)}</a></p>
           <p class="list-row__meta">
             ${gradoLabel ? gradoLabel + ' · ' : ''}Adesione: ${formatData(p.created_at.slice(0, 10))}
             ${p.note ? ' · ' + p.note : ''}

@@ -6,6 +6,22 @@
   <meta name="robots" content="noindex">
   <title>Discepoli | La Setta del Semmen</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#080808">
+  <link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Semmen">
+  <meta property="og:site_name" content="La Setta del Semmen">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="Discepoli | La Setta del Semmen">
+  <meta property="og:description" content="Eventi, Archivio e Cronache di D&amp;D della Setta del Semmen, Ordo Arcanus Memorum.">
+  <meta property="og:image" content="/img/app/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="css/style.css">
   <style>
     .grado-section {
@@ -106,6 +122,7 @@
           <li><a href="wiki.html">Archivio</a></li>
           <li><a href="discepoli.html">Discepoli</a></li>
           <li><a href="eventi.html">Eventi</a></li>
+          <li><a href="dnd.html">D&amp;D</a></li>
           <li><a href="candidatura.html">Candidati</a></li>
           <li><a href="shop.html">Shop</a></li>
         </ul>
@@ -188,7 +205,7 @@
             <div class="grado-section__membri">
               ${membri.map(m => `
                 <div class="membro-chip">
-                  <span>${m.nome}</span>
+                  <span>${m.userId ? `<a class="link-profilo" href="profilo.html?id=${m.userId}">${escapeHtml(m.nome)}</a>` : m.nome}</span>
                   ${m.nota ? `<span class="membro-chip__nota">${m.nota}</span>` : ''}
                 </div>
               `).join('')}
@@ -213,7 +230,7 @@
           groups.push({ grado: gradoNome, simbolo: r.gradi ? r.gradi.simbolo : '', membri: [] });
         }
         const nome = r.profiles ? (r.profiles.username || r.profiles.full_name || r.nome) : r.nome;
-        groups[index[gradoNome]].membri.push({ nome, nota: r.nota });
+        groups[index[gradoNome]].membri.push({ nome, nota: r.nota, userId: r.user_id });
       });
       return groups;
     }
@@ -227,7 +244,7 @@
         <li class="classifica__riga${c.user_id === profile.id ? ' classifica__riga--io' : ''}">
           <span class="classifica__pos">${medaglie[i] || i + 1}</span>
           <span class="classifica__nome">
-            ${escapeHtml(c.display_name)}${c.user_id === profile.id ? ' <em>(tu)</em>' : ''}
+            <a class="link-profilo" href="profilo.html?id=${c.user_id}">${escapeHtml(c.display_name)}</a>${c.user_id === profile.id ? ' <em>(tu)</em>' : ''}
             ${c.grado_nome ? `<small>${escapeHtml((c.grado_simbolo ? c.grado_simbolo + ' ' : '') + c.grado_nome)}</small>` : ''}
           </span>
           <span class="classifica__punti">${c.punti}</span>
@@ -245,7 +262,7 @@
       if (SemmenAuth.configured) {
         const { data, error } = await SemmenAuth.db()
           .from('discepoli')
-          .select('nome, nota, gradi(nome, simbolo, ordine), profiles(username, full_name)');
+          .select('nome, nota, user_id, gradi(nome, simbolo, ordine), profiles(username, full_name)');
 
         if (!error && data && data.length > 0) {
           renderGradi(groupBySupabaseRows(data));

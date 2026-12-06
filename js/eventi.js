@@ -338,6 +338,9 @@ partecipaForm.addEventListener('submit', async e => {
   const eventiPromise  = loadEventi();
 
   currentProfile = await profilePromise;
+  if (currentProfile && (currentProfile.role === 'admin' || currentProfile.role === 'editor')) {
+    document.getElementById('eventi-gestisci').classList.remove('hidden');
+  }
   const partecipazioniPromise = loadMiePartecipazioni();
 
   [eventi, mieParteciazioni] = await Promise.all([eventiPromise, partecipazioniPromise]);

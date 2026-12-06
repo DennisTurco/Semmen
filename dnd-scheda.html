@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Scheda Personaggio | La Setta del Semmen</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#080808">
+  <link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Semmen">
+  <meta property="og:site_name" content="La Setta del Semmen">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="Scheda Personaggio | La Setta del Semmen">
+  <meta property="og:description" content="Eventi, Archivio e Cronache di D&amp;D della Setta del Semmen, Ordo Arcanus Memorum.">
+  <meta property="og:image" content="/img/app/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dnd.css">
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="navbar__inner">
+      <a href="index.html" class="navbar__brand">
+        <div class="navbar__logo seal-container"></div>
+        La Setta del Semmen
+      </a>
+      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="navbar__menu" id="navbar-menu">
+        <ul class="navbar__nav">
+          <li><a href="index.html">Sanctuarium</a></li>
+          <li><a href="wiki.html">Archivio</a></li>
+          <li><a href="discepoli.html">Discepoli</a></li>
+          <li><a href="eventi.html">Eventi</a></li>
+          <li><a href="dnd.html">D&amp;D</a></li>
+          <li><a href="candidatura.html">Candidati</a></li>
+          <li><a href="shop.html">Shop</a></li>
+        </ul>
+        <div class="navbar__auth" id="navbar-auth"></div>
+        <a href="https://paypal.me/DennisTurco" target="_blank" rel="noopener" class="navbar__donate">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944.901C5.026.382 5.474 0 5.998 0h7.46c2.57 0 4.578.543 5.69 1.81 1.01 1.15 1.304 2.42 1.012 4.287-.023.143-.047.288-.077.437-.983 5.05-4.349 6.797-8.647 6.797h-2.19c-.524 0-.968.382-1.05.9l-1.12 7.106zm14.146-14.42a3.35 3.35 0 0 0-.607-.541c-.013.076-.026.175-.041.254-.93 4.778-4.005 7.201-9.138 7.201h-2.19a.563.563 0 0 0-.556.479l-1.187 7.527h-.506l-.24 1.516a.56.56 0 0 0 .554.647h3.882c.46 0 .85-.334.922-.788.06-.26.76-4.852.816-5.09a.932.932 0 0 1 .923-.788h.58c3.76 0 6.705-1.528 7.565-5.946.36-1.847.174-3.388-.777-4.471z"/></svg>
+          <span>Supporta</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container" id="page-main" style="padding-top:2rem;padding-bottom:6rem;">
+    <a href="dnd.html" class="btn btn--ghost" id="scheda-indietro"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Torna alla campagna</a>
+
+    <div id="scheda">
+      <div style="text-align:center;margin-top:4rem;">
+        <span class="loading__spinner" style="width:28px;height:28px;display:inline-block;"></span>
+      </div>
+    </div>
+    <p class="dnd-hint-roll dnd-hidden" id="scheda-hint">🎲 Clicca su una caratteristica, un tiro salvezza o un'abilità per tirare un d20.</p>
+  </div>
+
+  <!-- MODAL MODIFICA SCHEDA -->
+  <div class="modal-overlay hidden" id="pg-modal">
+    <div class="modal-box dnd-modal">
+      <button class="modal-box__close" data-close aria-label="Chiudi" type="button">&times;</button>
+      <h2 class="pw-box__title" id="pg-modal-title">Nuovo Personaggio</h2>
+      <form id="pg-form">
+
+        <fieldset class="dnd-fieldset">
+          <legend>Identità</legend>
+          <div class="dnd-form-grid dnd-form-grid--3">
+            <div class="form-group dnd-span-all">
+              <label class="form-label" for="pg-nome">Nome <span class="required">*</span></label>
+              <input type="text" id="pg-nome" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-razza">Razza</label>
+              <input type="text" id="pg-razza" class="form-input" placeholder="es. Mezzorco">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-classe">Classe</label>
+              <input type="text" id="pg-classe" class="form-input" placeholder="es. Paladino (Vendetta)">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-livello">Livello</label>
+              <input type="number" id="pg-livello" class="form-input" min="1" max="30" value="1">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-background">Background</label>
+              <input type="text" id="pg-background" class="form-input" placeholder="es. Accolito">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-allineamento">Allineamento</label>
+              <input type="text" id="pg-allineamento" class="form-input" placeholder="es. Caotico Buono" list="pg-allineamenti">
+              <datalist id="pg-allineamenti">
+                <option>Legale Buono</option><option>Neutrale Buono</option><option>Caotico Buono</option>
+                <option>Legale Neutrale</option><option>Neutrale Puro</option><option>Caotico Neutrale</option>
+                <option>Legale Malvagio</option><option>Neutrale Malvagio</option><option>Caotico Malvagio</option>
+              </datalist>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-esperienza">Punti Esperienza</label>
+              <input type="number" id="pg-esperienza" class="form-input" min="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-stato">Stato</label>
+              <select id="pg-stato" class="form-select">
+                <option value="attivo">In viaggio</option>
+                <option value="caduto">Caduto</option>
+                <option value="ritirato">Ritirato</option>
+                <option value="disperso">Disperso</option>
+              </select>
+            </div>
+            <div class="form-group dnd-solo-editor">
+              <label class="form-label" for="pg-campagna">Campagna</label>
+              <select id="pg-campagna" class="form-select"></select>
+            </div>
+            <div class="form-group dnd-solo-editor">
+              <label class="form-label" for="pg-ordine">Ordine</label>
+              <input type="number" id="pg-ordine" class="form-input" step="10" value="0">
+            </div>
+            <div class="form-group dnd-span-all">
+              <label class="form-label" for="pg-ritratto-file">Ritratto</label>
+              <div class="dnd-img-field">
+                <img class="dnd-img-field__preview" id="pg-ritratto-preview" alt="">
+                <div class="dnd-img-field__inputs">
+                  <input type="file" id="pg-ritratto-file" class="form-input" accept="image/*">
+                  <input type="text" id="pg-ritratto" class="form-input" placeholder="oppure incolla un URL" style="margin-top:0.5rem;">
+                </div>
+              </div>
+            </div>
+            <div class="form-group dnd-span-all dnd-solo-editor">
+              <label class="form-checkbox">
+                <input type="checkbox" id="pg-png">
+                <span class="form-checkbox__label">Personaggio non giocante (PNG) — mostrato a parte, senza giocatori</span>
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="dnd-fieldset dnd-solo-editor">
+          <legend>Giocatori collegati</legend>
+          <p class="form-hint" style="margin-top:0;">Nessuno, uno o più utenti del sito. I giocatori collegati possono aggiornare la scheda da soli.</p>
+          <div class="dnd-checks" id="pg-giocatori"></div>
+        </fieldset>
+
+        <fieldset class="dnd-fieldset">
+          <legend>Caratteristiche</legend>
+          <div class="dnd-form-grid dnd-form-grid--6" id="pg-caratteristiche"></div>
+        </fieldset>
+
+        <fieldset class="dnd-fieldset">
+          <legend>Combattimento</legend>
+          <div class="dnd-form-grid dnd-form-grid--3">
+            <div class="form-group">
+              <label class="form-label" for="pg-ca">Classe Armatura</label>
+              <input type="number" id="pg-ca" class="form-input" min="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-pf-attuali">PF attuali</label>
+              <input type="number" id="pg-pf-attuali" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-pf-massimi">PF massimi</label>
+              <input type="number" id="pg-pf-massimi" class="form-input" min="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-velocita">Velocità</label>
+              <input type="text" id="pg-velocita" class="form-input" placeholder="es. 9 m">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-iniziativa">Iniziativa</label>
+              <input type="number" id="pg-iniziativa" class="form-input" placeholder="auto (mod. DES)">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-bonus">Bonus Competenza</label>
+              <input type="number" id="pg-bonus" class="form-input" placeholder="auto (dal livello)">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-dadi-vita">Dadi Vita</label>
+              <input type="text" id="pg-dadi-vita" class="form-input" placeholder="es. 5d10">
+            </div>
+          </div>
+          <p class="form-label" style="margin-top:0.25rem;">Competenze nei tiri salvezza</p>
+          <div class="dnd-checks" id="pg-ts"></div>
+          <p class="form-label">Competenze nelle abilità</p>
+          <div class="dnd-checks" id="pg-abilita"></div>
+        </fieldset>
+
+        <fieldset class="dnd-fieldset">
+          <legend>Incantesimi</legend>
+          <div class="dnd-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="pg-car-inc">Caratteristica da incantatore</label>
+              <select id="pg-car-inc" class="form-select"></select>
+              <p class="form-hint">CD e bonus di attacco si calcolano da soli.</p>
+            </div>
+          </div>
+          <p class="form-label">Slot incantesimo per livello</p>
+          <div class="dnd-form-grid dnd-form-grid--9" id="pg-slot"></div>
+          <div class="dnd-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="pg-trucchetti">Trucchetti</label>
+              <textarea id="pg-trucchetti" class="form-textarea" rows="4" placeholder="- Fiamma Sacra&#10;- Mano Magica"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-incantesimi">Incantesimi conosciuti / preparati</label>
+              <textarea id="pg-incantesimi" class="form-textarea" rows="4" placeholder="**1° livello:** Cura Ferite, Benedizione"></textarea>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="dnd-fieldset">
+          <legend>Monete</legend>
+          <div class="dnd-form-grid dnd-form-grid--5">
+            <div class="form-group"><label class="form-label" for="pg-mp">Platino (mp)</label><input type="number" id="pg-mp" class="form-input" min="0"></div>
+            <div class="form-group"><label class="form-label" for="pg-mo">Oro (mo)</label><input type="number" id="pg-mo" class="form-input" min="0"></div>
+            <div class="form-group"><label class="form-label" for="pg-me">Electrum (me)</label><input type="number" id="pg-me" class="form-input" min="0"></div>
+            <div class="form-group"><label class="form-label" for="pg-ma">Argento (ma)</label><input type="number" id="pg-ma" class="form-input" min="0"></div>
+            <div class="form-group"><label class="form-label" for="pg-mr">Rame (mr)</label><input type="number" id="pg-mr" class="form-input" min="0"></div>
+          </div>
+        </fieldset>
+
+        <fieldset class="dnd-fieldset">
+          <legend>Testi (markdown)</legend>
+          <div class="dnd-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="pg-attacchi">Attacchi</label>
+              <textarea id="pg-attacchi" class="form-textarea" rows="4" placeholder="- Spadone: +5, 2d6+3 taglienti"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-competenze_linguaggi">Competenze e Linguaggi</label>
+              <textarea id="pg-competenze_linguaggi" class="form-textarea" rows="4" placeholder="Armature: tutte · Linguaggi: Comune, Orchesco"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-equipaggiamento">Equipaggiamento</label>
+              <textarea id="pg-equipaggiamento" class="form-textarea" rows="4"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-privilegi">Privilegi e Tratti</label>
+              <textarea id="pg-privilegi" class="form-textarea" rows="4"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-personalita">Personalità (tratti, ideali, legami, difetti)</label>
+              <textarea id="pg-personalita" class="form-textarea" rows="4"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-note">Note</label>
+              <textarea id="pg-note" class="form-textarea" rows="4"></textarea>
+            </div>
+            <div class="form-group dnd-span-all">
+              <label class="form-label" for="pg-storia">Storia del personaggio</label>
+              <textarea id="pg-storia" class="form-textarea" rows="6"></textarea>
+            </div>
+          </div>
+        </fieldset>
+
+        <p class="pw-box__error" id="pg-error"></p>
+        <div class="dnd-modal__actions">
+          <button type="submit" class="btn btn--primary" id="pg-salva"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Salva scheda</button>
+          <button type="button" class="btn btn--ghost" data-close><i class="fa-solid fa-xmark" aria-hidden="true"></i>Annulla</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn btn--danger dnd-hidden" id="pg-elimina"><i class="fa-solid fa-trash" aria-hidden="true"></i>Elimina personaggio</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="footer__inner">
+      <div class="footer__brand">
+        <div class="footer__logo seal-container"></div>
+        <span class="footer__name">La Setta del Semmen</span>
+      </div>
+      <div class="footer__legal">
+        © Anno Domini MMXXV · La Setta del Semmen<br>
+        Tutti i meme sono riservati. Riproduzione vietata.
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/dnd-common.js"></script>
+  <script src="js/dnd-scheda.js"></script>
+</body>
+</html>

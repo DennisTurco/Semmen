@@ -155,6 +155,8 @@
   const eventoImmagineFile = document.getElementById('evento-immagine-file');
   const eventoUploadStatus = document.getElementById('evento-upload-status');
   const eventoImmaginePreview = document.getElementById('evento-immagine-preview');
+  const eventoNotificaWrap = document.getElementById('evento-notifica-wrap');
+  const eventoNotifica     = document.getElementById('evento-notifica');
   const UPLOAD_STATUS_DEFAULT = eventoUploadStatus.textContent;
 
   function updateEventoPreview() {
@@ -204,6 +206,8 @@
     updateEventoPreview();
     eventoUploadStatus.textContent = UPLOAD_STATUS_DEFAULT;
     eventoCancel.classList.remove('hidden');
+    // La notifica email parte solo per i nuovi eventi
+    eventoNotificaWrap.classList.add('hidden');
     apriModulo(eventoForm);
   }
 
@@ -243,6 +247,7 @@
     eventoError.textContent = '';
     eventoUploadStatus.textContent = UPLOAD_STATUS_DEFAULT;
     eventoImmaginePreview.classList.add('hidden');
+    eventoNotificaWrap.classList.remove('hidden');
   }
 
   eventoCancel.addEventListener('click', resetEventoForm);
@@ -291,14 +296,16 @@
     };
 
     const id = eventoIdEl.value;
-    const { error } = id
-      ? await sb.from('eventi').update(payload).eq('id', id)
-      : await sb.from('eventi').insert({ ...payload, organizzatore_id: profile.id });
+    const notifica = !id && eventoNotifica.checked;
+    const { data: salvato, error } = id
+      ? await sb.from('eventi').update(payload).eq('id', id).select('id').single()
+      : await sb.from('eventi').insert({ ...payload, organizzatore_id: profile.id }).select('id').single();
 
     if (error) { eventoError.textContent = error.message; return; }
     showToast(id ? `Evento "${payload.titolo}" aggiornato.` : `Evento "${payload.titolo}" creato.`);
     resetEventoForm();
     loadEventi();
+    if (notifica) inviaNotifica({ evento_id: salvato.id }, payload.titolo);
   });
 
   /* ── DISCEPOLI ──────────────────────────────────────────────── */

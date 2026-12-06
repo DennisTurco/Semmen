@@ -172,9 +172,7 @@ li { margin-bottom: 0.4em; }
   align-items: center;
   gap: 0.25rem;
   list-style: none;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  margin: 0 auto;
 }
 
 .navbar__nav a {
@@ -363,6 +361,14 @@ li { margin-bottom: 0.4em; }
 .navbar__menu {
   display: flex;
   align-items: center;
+  flex: 1;
+  min-width: 0;
+  margin-left: 1.5rem;
+}
+
+/* Tra desktop e hamburger le voci si stringono un po' */
+@media (max-width: 1240px) and (min-width: 1101px) {
+  .navbar__nav a { padding-left: 0.6rem; padding-right: 0.6rem; letter-spacing: 0.05em; }
 }
 
 .navbar__nav-disabled {
@@ -380,7 +386,7 @@ li { margin-bottom: 0.4em; }
   user-select: none;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1100px) {
   .navbar__burger { display: flex; }
 
   .navbar__menu {
@@ -399,7 +405,9 @@ li { margin-bottom: 0.4em; }
     z-index: 99;
   }
 
-  .navbar__menu.is-open { display: flex; }
+  .navbar__menu.is-open { display: flex; max-height: calc(100vh - 56px); overflow-y: auto; }
+  .navbar__menu { margin-left: 0; }
+  .navbar__nav a.active { background: var(--gold-glow); }
 
   .navbar__nav {
     position: static;
@@ -2336,7 +2344,7 @@ body::after {
   filter: drop-shadow(0 0 8px rgba(201, 168, 76, 0.6));
 }
 
-@media (min-width: 801px) {
+@media (min-width: 1101px) {
   .navbar__nav a {
     position: relative;
     border-color: transparent !important;
@@ -2765,3 +2773,139 @@ body::after {
   .sacred-quote { padding: 3rem 1.25rem 2rem; }
   .hero__scroll { display: none; }
 }
+
+/* ── Torna su (pagine lunghe: Archivio, Cronache D&D...) ────── */
+.torna-su {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 90;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--border-gold);
+  background: rgba(8, 8, 8, 0.9);
+  color: var(--gold);
+  font-size: 1.1rem;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition: opacity var(--transition), transform var(--transition), background var(--transition);
+}
+.torna-su.is-visible { opacity: 1; transform: none; pointer-events: auto; }
+.torna-su:hover { background: var(--gold); color: var(--text-inverse); }
+
+
+/* ============================================================
+   PROFILO PUBBLICO (profilo.html)
+   ============================================================ */
+.profilo-head {
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--border-gold);
+}
+.profilo-avatar {
+  flex-shrink: 0;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  color: var(--gold-bright);
+  background: radial-gradient(circle at 35% 30%, #2a2112, #0c0a07 75%);
+  border: 1px solid var(--gold-dim);
+  box-shadow: 0 0 0 6px var(--bg-root), 0 0 0 7px var(--border-gold), var(--shadow-gold);
+}
+.profilo-head__body { min-width: 0; }
+.profilo-nome { font-family: var(--font-display); font-size: clamp(2rem, 5vw, 3rem); line-height: 1.1; color: var(--text-primary); }
+.profilo-grado { font-family: var(--font-display); font-style: italic; font-size: 1.25rem; color: var(--gold); margin-top: 0.3rem; }
+.profilo-meta { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-top: 0.75rem; font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); }
+.profilo-meta i { color: var(--gold-dim); margin-right: 0.4rem; }
+.profilo-meta a { color: var(--text-secondary); }
+.profilo-azioni { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+
+.profilo-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin: 2rem 0 0;
+}
+.profilo-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.1rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+.profilo-stat__val { font-family: var(--font-display); font-size: 2rem; color: var(--gold-bright); line-height: 1.1; }
+.profilo-stat__label { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); margin-top: 0.3rem; text-align: center; }
+
+.profilo-sezione { margin-top: 3rem; }
+.profilo-sezione .dnd-section__title { margin-bottom: 1rem; }
+.profilo-testo { color: var(--text-secondary); }
+.profilo-testo a { color: var(--gold); }
+
+.profilo-eventi { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.profilo-eventi a {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  transition: border-color var(--transition-fast);
+}
+.profilo-eventi a:hover { border-color: var(--border-gold); }
+.profilo-eventi__data { flex-shrink: 0; min-width: 10rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted); }
+.profilo-eventi__titolo { flex: 1; }
+.profilo-eventi .dnd-tag-nascosto { color: var(--gold); }
+
+/* Nomi dei membri che portano al loro profilo */
+a.link-profilo { color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+a.link-profilo:hover { color: var(--gold); }
+
+@media (max-width: 640px) {
+  .profilo-head { flex-direction: column; text-align: center; gap: 1.25rem; }
+  .profilo-meta, .profilo-azioni { justify-content: center; }
+  .profilo-stats { grid-template-columns: repeat(2, 1fr); }
+  .profilo-eventi a { flex-wrap: wrap; gap: 0.2rem 1rem; }
+  .profilo-eventi__data { min-width: 0; }
+}
+
+
+/* ── Invito a installare l'app (PWA) ────────────────────────── */
+.app-install {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  z-index: 950;
+  width: min(520px, calc(100% - 2rem));
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(15, 15, 15, 0.97);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg), var(--shadow-gold);
+  transform: translate(-50%, 140%);
+  transition: transform var(--transition-slow);
+}
+.app-install.is-visible { transform: translate(-50%, 0); }
+.app-install img { border-radius: 50%; flex-shrink: 0; }
+.app-install__testo { flex: 1; font-size: 0.92rem; line-height: 1.35; color: var(--text-secondary); margin: 0; }
+.app-install .btn { padding: 0.45rem 0.9rem; font-size: 0.72rem; flex-shrink: 0; }
+.app-install__chiudi { background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; padding: 0 0.25rem; }
+.app-install__chiudi:hover { color: var(--gold); }
+@media print { .app-install { display: none !important; } }
+.profilo-sezione .dnd-party { grid-template-columns: repeat(auto-fill, minmax(190px, 230px)); }

@@ -6,6 +6,22 @@
   <meta name="robots" content="noindex">
   <title>Account | La Setta del Semmen</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#080808">
+  <link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Semmen">
+  <meta property="og:site_name" content="La Setta del Semmen">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="Account | La Setta del Semmen">
+  <meta property="og:description" content="Eventi, Archivio e Cronache di D&amp;D della Setta del Semmen, Ordo Arcanus Memorum.">
+  <meta property="og:image" content="/img/app/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -27,6 +43,7 @@
           <li><a href="wiki.html">Archivio</a></li>
           <li><a href="discepoli.html">Discepoli</a></li>
           <li><a href="eventi.html">Eventi</a></li>
+          <li><a href="dnd.html">D&amp;D</a></li>
           <li><a href="candidatura.html">Candidati</a></li>
           <li><a href="shop.html">Shop</a></li>
         </ul>
@@ -40,6 +57,7 @@
     <div class="page-header" data-reveal>
       <p class="page-header__label">Area Riservata</p>
       <h1 class="page-header__title">Il Tuo Account</h1>
+      <p style="margin-top:1rem;"><a href="profilo.html" class="btn btn--outline"><i class="fa-solid fa-id-card" aria-hidden="true"></i>Vedi il tuo profilo pubblico</a></p>
     </div>
 
     <div class="card card--gold mt-4" id="account-card" data-reveal>
@@ -71,6 +89,21 @@
           <p class="field-success" id="profile-success"></p>
           <button type="submit" class="btn btn--outline btn--block">Salva</button>
         </form>
+      </div>
+    </div>
+
+    <!-- NOTIFICHE EMAIL -->
+    <div class="card mt-3" data-reveal>
+      <div class="card__body">
+        <h3 class="card__subtitle">Notifiche</h3>
+        <label class="form-checkbox">
+          <input type="checkbox" id="account-notifiche" checked>
+          <span class="form-checkbox__label">Avvisami via email quando viene annunciato un nuovo evento</span>
+        </label>
+        <label class="form-checkbox" style="margin-top:0.75rem;">
+          <input type="checkbox" id="account-notifiche-dnd" checked>
+          <span class="form-checkbox__label">Avvisami via email quando esce un nuovo capitolo delle Cronache di D&amp;D</span>
+        </label>
       </div>
     </div>
 
@@ -164,6 +197,30 @@
       } else {
         document.getElementById('account-grado').textContent = 'Nessuno';
       }
+
+      // Notifiche email sui nuovi eventi (colonna aggiunta dalla migrazione 012)
+      const PREFERENZE = [
+        { el: document.getElementById('account-notifiche'),     col: 'notifiche_email', cosa: 'sui nuovi eventi' },
+        { el: document.getElementById('account-notifiche-dnd'), col: 'notifiche_dnd',   cosa: 'sui nuovi capitoli D&D' },
+      ];
+      SemmenAuth.db().from('profiles').select('notifiche_email, notifiche_dnd').eq('id', profile.id).single()
+        .then(({ data, error }) => {
+          if (error) {
+            // notifiche_dnd arriva con la migrazione 015: senza, resta solo quella degli eventi
+            PREFERENZE[1].el.closest('label').classList.add('hidden');
+            SemmenAuth.db().from('profiles').select('notifiche_email').eq('id', profile.id).single()
+              .then(r => r.error ? PREFERENZE[0].el.closest('.card').classList.add('hidden')
+                                 : (PREFERENZE[0].el.checked = r.data.notifiche_email));
+            return;
+          }
+          PREFERENZE.forEach(p => { p.el.checked = data[p.col]; });
+        });
+      PREFERENZE.forEach(p => p.el.addEventListener('change', async () => {
+        const { error } = await SemmenAuth.db().from('profiles')
+          .update({ [p.col]: p.el.checked }).eq('id', profile.id);
+        if (error) { p.el.checked = !p.el.checked; showToast(error.message, 'error'); return; }
+        showToast(p.el.checked ? `Riceverai le email ${p.cosa}.` : `Non riceverai più email ${p.cosa}.`);
+      }));
 
       document.getElementById('profile-form').addEventListener('submit', async e => {
         e.preventDefault();

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Offline | La Setta del Semmen</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#080808">
+  <link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Semmen">
+  <meta property="og:site_name" content="La Setta del Semmen">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="Offline | La Setta del Semmen">
+  <meta property="og:description" content="Eventi, Archivio e Cronache di D&amp;D della Setta del Semmen, Ordo Arcanus Memorum.">
+  <meta property="og:image" content="/img/app/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1.5rem;">
+    <img src="img/app/icon-192.png" alt="" width="120" height="120" style="border-radius:50%;">
+    <div class="page-header">
+      <p class="page-header__label">Connessione assente</p>
+      <h1 class="page-header__title">Il Sigillo tace</h1>
+      <p class="page-header__subtitle">Sei offline e questa pagina non è tra quelle già visitate.
+        Le pagine che hai aperto di recente restano consultabili anche senza rete.</p>
+    </div>
+    <button type="button" class="btn btn--primary" onclick="location.reload()">Riprova</button>
+    <a href="index.html" class="btn btn--outline">Torna al Sanctuarium</a>
+  </div>
+</body>
+</html>
