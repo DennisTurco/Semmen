@@ -182,6 +182,8 @@
 
     .eventi-sezione { margin-top: 4rem; }
     .eventi-sezione .section-header { margin-bottom: 2rem; }
+    .eventi-iscrizione { display: flex; gap: 0.5rem; justify-content: center; align-items: center; flex-wrap: wrap; margin: 1.25rem 0 0; text-align: center; }
+    .eventi-iscrizione .form-hint { flex-basis: 100%; margin: 0; }
     .eventi-sezione .section-header__title { font-size: var(--text-3xl, 2rem); }
 
     .eventi-empty {
@@ -198,6 +200,7 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#contenuto">Salta al contenuto</a>
 
   <!-- NAVBAR -->
   <nav class="navbar">
@@ -206,7 +209,7 @@
         <div class="navbar__logo seal-container"></div>
         La Setta del Semmen
       </a>
-      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false">
+      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false" aria-controls="navbar-menu">
         <span></span><span></span><span></span>
       </button>
       <div class="navbar__menu" id="navbar-menu">
@@ -228,6 +231,8 @@
     </div>
   </nav>
 
+  <main id="contenuto" tabindex="-1">
+
   <div class="container" style="padding-top:3rem;padding-bottom:6rem;">
 
     <div class="page-header" data-reveal>
@@ -242,6 +247,12 @@
     <!-- Visibile solo a Editor/Admin -->
     <p class="hidden" id="eventi-gestisci" style="text-align:center;margin:1rem 0 0;">
       <a href="pannello.html#eventi" class="btn btn--outline"><i class="fa-solid fa-gear" aria-hidden="true"></i>Gestione Eventi</a>
+    </p>
+
+    <p class="eventi-iscrizione" id="eventi-iscrizione">
+      <a href="#" class="btn btn--ghost btn--sm" id="eventi-iscriviti"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i>Iscriviti al calendario della Setta</a>
+      <button type="button" class="btn btn--ghost btn--sm" id="eventi-copia-calendario"><i class="fa-regular fa-copy" aria-hidden="true"></i>Copia l'indirizzo</button>
+      <span class="form-hint">Eventi e sessioni di D&amp;D nel tuo calendario, aggiornati da soli.</span>
     </p>
 
     <section class="eventi-sezione" id="eventi-futuri-sezione">
@@ -302,6 +313,8 @@
   </div>
 
   <!-- FOOTER -->
+  </main>
+
   <footer class="footer">
     <div class="footer__inner">
       <div class="footer__brand">

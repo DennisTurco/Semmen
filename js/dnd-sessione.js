@@ -93,19 +93,21 @@ const DNDSessione = (function () {
     return giorni === 1 ? 'Domani' : `Tra ${giorni} giorni`;
   }
 
-  function calendario(c) {
+  function eventoSessione(c) {
     const d = new Date(c.prossima_sessione);
     const pad = n => String(n).padStart(2, '0');
     const fine = new Date(d.getTime() + 4 * 3600e3);   // durata indicativa: 4 ore
-    return googleCalendarUrl({
+    return {
       titolo: `D&D — ${c.titolo}`,
       data: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
       oraInizio: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
       oraFine: `${pad(fine.getHours())}:${pad(fine.getMinutes())}`,
       luogo: c.sessione_luogo,
       descrizione: [c.sessione_note, `La campagna: ${urlSito(`dnd.html#${c.id}`)}`].filter(Boolean).join('\n\n'),
-    });
+      url: urlSito(`dnd.html#${c.id}`),
+    };
   }
+  const calendario = c => googleCalendarUrl(eventoSessione(c));
 
   function disegna() {
     const c = ctx.campagna;
@@ -139,6 +141,8 @@ const DNDSessione = (function () {
           ${c.sessione_note ? `<p class="dnd-sessione__note">${escapeHtml(c.sessione_note)}</p>` : ''}
           <div class="dnd-sessione__azioni">
             <a class="btn btn--ghost" href="${escapeHtml(calendario(c))}" target="_blank" rel="noopener"><i class="fa-regular fa-calendar-plus" aria-hidden="true"></i>Calendar</a>
+            <button type="button" class="btn btn--ghost" data-ics title="File per iPhone, Outlook e altri calendari"><i class="fa-regular fa-calendar" aria-hidden="true"></i>iCal</button>
+            <a class="btn btn--ghost" href="${escapeHtml(urlCalendarioIscrizione(c.id))}" title="Tutte le sessioni di questa campagna nel tuo calendario, aggiornate da sole"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i>Iscriviti</a>
             <button type="button" class="btn btn--ghost" data-condividi><i class="fa-brands fa-whatsapp" aria-hidden="true"></i>Condividi</button>
             ${ctx.canEdit ? `<button type="button" class="btn btn--ghost" data-fissa><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica</button>` : ''}
             ${ctx.canEdit && futura ? `<button type="button" class="btn btn--ghost" data-promemoria ${promemoriaInviato ? 'disabled title="Promemoria già inviato per questa data"' : 'title="Email ai giocatori della campagna"'}>
@@ -165,6 +169,8 @@ const DNDSessione = (function () {
       </div>
       ${htmlStorico()}`;
 
+    root.querySelector('[data-ics]').addEventListener('click', () => scaricaIcs(`D&D ${c.titolo}`,
+      [icsEvento(eventoSessione(c), `sessione-${c.id}-${new Date(c.prossima_sessione).toISOString().slice(0, 16)}`)]));
     root.querySelector('[data-fissa]')?.addEventListener('click', apriModale);
     root.querySelector('[data-promemoria]')?.addEventListener('click', inviaPromemoria);
     root.querySelector('[data-condividi]').addEventListener('click', () => condividiWhatsApp(

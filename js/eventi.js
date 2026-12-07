@@ -171,17 +171,17 @@ function cardEvento(ev) {
   return `
     <div class="feature-card evento-card${passato ? ' evento-card--passato' : ''}${btn.action === 'candidati' || btn.action === 'login' ? ' evento-card--aperto' : ''}" data-reveal style="cursor:default;">
       ${ev.immagine
-        ? `<img class="evento-card__image" src="${ev.immagine}" alt="${ev.titolo}">`
+        ? `<img class="evento-card__image" src="${escapeHtml(ev.immagine)}" alt="${escapeHtml(ev.titolo)}">`
         : `<div class="evento-card__image evento-card__image--placeholder">🕯️</div>`}
-      ${ev.creditoImmagine ? `<p class="evento-card__credito">${ev.creditoImmagine}</p>` : ''}
+      ${ev.creditoImmagine ? `<p class="evento-card__credito">${escapeHtml(ev.creditoImmagine)}</p>` : ''}
       <span class="evento-status ${statoClass(ev.stato)}"><span class="dot"></span>${ev.stato || 'In programma'}</span>
-      <h3 class="feature-card__title">${ev.titolo}</h3>
+      <h3 class="feature-card__title">${escapeHtml(ev.titolo)}</h3>
       <div class="evento-card__meta">
         <span>📅 ${escapeHtml(dataEventoTesto(ev))}</span>
         ${durataEvento(ev) ? `<span>⏱ ${escapeHtml(durataEvento(ev))}</span>` : ''}
-        ${ev.luogo ? `<span>📍 ${ev.luogo}</span>` : ''}
+        ${ev.luogo ? `<span>📍 ${escapeHtml(ev.luogo)}</span>` : ''}
       </div>
-      <p class="evento-card__desc">${ev.descrizione || ''}</p>
+      <p class="evento-card__desc">${escapeHtml(ev.descrizione || '')}</p>
       ${bloccoIscritti(ev)}
       <div class="evento-card__azioni">
         <button
@@ -194,7 +194,10 @@ function cardEvento(ev) {
         ${calUrl
           ? `<a href="${escapeHtml(calUrl)}" target="_blank" rel="noopener" class="btn btn--outline btn--sm" title="Salva in Google Calendar">
               <i class="fa-regular fa-calendar-plus" aria-hidden="true"></i>Calendar
-            </a>`
+            </a>
+            <button type="button" class="btn btn--ghost btn--sm" data-ics="${eventi.indexOf(ev)}" title="File per iPhone, Outlook e altri calendari">
+              <i class="fa-regular fa-calendar" aria-hidden="true"></i>iCal
+            </button>`
           : ''}
         ${puoVedereIscritti()
           ? `<a href="dettaglio-evento.html#${ev.id}" class="btn btn--ghost btn--sm">${passato ? 'Partecipanti e Foto' : 'Partecipanti'}</a>`
@@ -220,7 +223,30 @@ function render() {
   document.querySelectorAll('.partecipa-btn').forEach(el => {
     el.addEventListener('click', () => handleAzione(el.dataset.eventoId, el.dataset.action));
   });
+  document.querySelectorAll('[data-ics]').forEach(el => {
+    el.addEventListener('click', () => {
+      const ev = eventi[Number(el.dataset.ics)];
+      if (!ev) return;
+      scaricaIcs(ev.titolo, [icsEvento({ ...ev, url: ev.id ? urlSito(`dettaglio-evento.html#${ev.id}`) : urlSito('eventi.html') },
+        `evento-${ev.id || ev.titolo.toLowerCase().replace(/\W+/g, '-')}`)]);
+    });
+  });
 }
+
+/* ── Calendario a cui iscriversi ───────────────────────────────
+   Tutti gli eventi (e le sessioni D&D) nell'app Calendario, aggiornati
+   da soli. Su telefono basta il link webcal://; per Google Calendar
+   dal computer si copia l'indirizzo ("Altri calendari → Da URL"). */
+(function iscrizioneCalendario() {
+  const box = document.getElementById('eventi-iscrizione');
+  if (!box) return;
+  document.getElementById('eventi-iscriviti').href = urlCalendarioIscrizione();
+  document.getElementById('eventi-copia-calendario').addEventListener('click', async () => {
+    const https = urlCalendarioIscrizione().replace(/^webcal:/, location.protocol);
+    try { await navigator.clipboard.writeText(https); showToast('Indirizzo copiato: incollalo in Google Calendar → Altri calendari → Da URL.'); }
+    catch (_) { prompt('Copia questo indirizzo:', https); }
+  });
+})();
 
 /* ── Azioni pulsante ────────────────────────────────────────── */
 function handleAzione(eventoId, action) {

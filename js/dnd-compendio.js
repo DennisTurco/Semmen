@@ -123,7 +123,7 @@ const DNDCompendio = (function () {
   }
 
   const immagine = (v, icon) => v.immagine
-    ? `<img src="${escapeHtml(v.immagine)}" alt="" loading="lazy">`
+    ? `<img src="${escapeHtml(v.immagine)}" alt="${escapeHtml(v.nome)}" loading="lazy">`
     : `<span class="dnd-voce__placeholder"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>`;
 
   function cartaPersonaggio(v) {
@@ -285,7 +285,7 @@ const DNDCompendio = (function () {
                   <img class="dnd-img-field__preview" id="voce-immagine-preview" alt="">
                   <div class="dnd-img-field__inputs">
                     <input type="file" id="voce-immagine-file" class="form-input" accept="image/*">
-                    <input type="text" id="voce-immagine" class="form-input" placeholder="oppure incolla un URL" style="margin-top:0.5rem;">
+                    <input type="text" id="voce-immagine" class="form-input" placeholder="oppure incolla un URL" aria-label="Indirizzo (URL) dell'immagine" style="margin-top:0.5rem;">
                   </div>
                 </div>
               </div>

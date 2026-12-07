@@ -636,7 +636,7 @@ li { margin-bottom: 0.4em; }
 
 .btn--danger {
   background: transparent;
-  color: var(--crimson-bright);
+  color: var(--error-text);
   border-color: var(--crimson);
 }
 
@@ -928,7 +928,7 @@ a.feature-card:hover::after {
 }
 
 .pw-box__error {
-  color: var(--crimson-bright);
+  color: var(--error-text);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   margin-top: 0.75rem;
@@ -1025,8 +1025,8 @@ a.feature-card:hover::after {
 .form-select:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: var(--gold-dim);
-  box-shadow: 0 0 0 3px rgba(201,168,76,0.1);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(201,168,76,0.55);
 }
 
 .form-input::placeholder,
@@ -1951,7 +1951,7 @@ a.feature-card:hover::after {
   border: 1px solid var(--crimson);
   border-radius: 50%;
   background: rgba(8, 8, 8, 0.8);
-  color: var(--crimson-bright);
+  color: var(--error-text);
   cursor: pointer;
   opacity: 0;
   transition: opacity var(--transition-fast);
@@ -2060,7 +2060,7 @@ a.feature-card:hover::after {
   color: var(--gold);
 }
 .toast--success .toast__icon { color: var(--success-bright); }
-.toast--error   .toast__icon { color: var(--crimson-bright); }
+.toast--error   .toast__icon { color: var(--error-text); }
 
 .toast__text { flex: 1; overflow-wrap: anywhere; }
 
@@ -2909,3 +2909,95 @@ a.link-profilo:hover { color: var(--gold); }
 .app-install__chiudi:hover { color: var(--gold); }
 @media print { .app-install { display: none !important; } }
 .profilo-sezione .dnd-party { grid-template-columns: repeat(auto-fill, minmax(190px, 230px)); }
+
+
+/* ============================================================
+   ACCESSIBILITÀ
+   ============================================================ */
+/* Link "Salta al contenuto": invisibile finché non lo raggiunge il Tab */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 3000;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  background: var(--gold);
+  color: var(--text-inverse);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-sm, 4px);
+  font-family: var(--font-ui);
+}
+main:focus { outline: none; }
+
+/* Anello di focus per chi usa la tastiera, su tutto ciò che è cliccabile */
+:where(a, button, summary, [role="button"], [tabindex]:not([tabindex="-1"]), input[type="checkbox"], input[type="radio"]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Immagini e riquadri che si aprono con un clic, raggiungibili da tastiera */
+[role="button"] { cursor: pointer; }
+
+/* Testo solo per gli screen reader */
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0);
+  white-space: nowrap; border: 0;
+}
+
+/* Meno movimento per chi lo chiede nelle impostazioni del sistema */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   HOME — NOVITÀ DALL'ULTIMA VISITA (js/novita.js)
+   ============================================================ */
+.home-section--novita { padding-top: 3rem; padding-bottom: 0; }
+.novita {
+  max-width: 760px;
+  margin: 0 auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+}
+.novita__titolo {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin: 0 0 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.novita__lista { list-style: none; margin: 0; padding: 0; }
+.novita__voce {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+.novita__voce:first-child { border-top: 0; }
+.novita__voce > i { color: var(--gold-dim); width: 1.25rem; text-align: center; flex-shrink: 0; }
+.novita__testo { flex: 1; min-width: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.novita__testo strong { color: var(--text-primary); font-weight: 600; }
+.novita__voce .btn { flex-shrink: 0; }
+@media (max-width: 520px) {
+  .novita { padding: 1rem; }
+  .novita__voce { flex-wrap: wrap; }
+  .novita__voce .btn { margin-left: 2rem; }
+}

@@ -71,9 +71,55 @@ Setup una tantum:
 
 Finché la funzione non è pubblicata, eventi e capitoli si salvano comunque e il sito avvisa che le email non sono partite.
 
+## Notifiche sul telefono (Web Push)
+
+Oltre alle email, la stessa funzione `semmen-notifica` manda una notifica ai dispositivi iscritti: nuovo evento, nuovo capitolo, promemoria della sessione D&D e "Tocca a te!" quando il Master passa il turno nel tracker dell'iniziativa. Ognuno si iscrive dalla pagina **Account → Notifiche → Sul telefono**, un dispositivo alla volta, e sceglie gli argomenti (eventi / D&D). Su iPhone funziona solo dall'app installata nella schermata Home (iOS 16.4 o successivo).
+
+Setup una tantum:
+
+1. Esegui la migrazione `018` nel SQL Editor.
+2. Genera le chiavi VAPID (una volta sola, non cambiarle: invaliderebbero le iscrizioni):
+
+   ```sh
+   npx web-push generate-vapid-keys
+   ```
+
+3. La chiave **privata** va solo nei secrets della funzione; poi ripubblicala:
+
+   ```sh
+   supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:tuo@indirizzo.it
+   supabase functions deploy semmen-notifica
+   ```
+
+4. La chiave **pubblica** va anche al sito: su GitHub, Settings → Secrets and variables → Actions → **Variables**, crea `VAPID_PUBLIC_KEY` (in locale: `VAPID_PUBLIC_KEY=...` in `.env.local`).
+
+Basta una delle due parti: senza Resend partono solo le notifiche, senza VAPID solo le email. Dalla pagina Account c'è il pulsante "Manda una prova".
+
+## Calendario
+
+- Ogni evento e ogni sessione D&D ha due pulsanti: **Calendar** (Google Calendar) e **iCal** (file `.ics` per iPhone, Outlook e gli altri calendari).
+- **Iscriviti al calendario** (pagina Eventi) aggiunge un calendario che si aggiorna da solo con eventi e sessioni: `https://<sito>/calendario.ics`, generato da `api/calendario.js`. Con `?campagna=<id>` (pulsante "Iscriviti" nella sessione D&D) contiene solo le sessioni di quella campagna. Contiene solo ciò che vede un visitatore non registrato.
+
+## Prove automatiche
+
+Prima di ogni deploy GitHub Actions controlla la sintassi del JavaScript e prova il database: `tests/db` esegue `supabase/schema.sql` su un Postgres vero dentro Node ([PGlite](https://pglite.dev)) e verifica permessi e funzioni come li vedono Admin, Editor, Master, giocatore, estraneo e visitatore. Se una prova fallisce il sito online resta com'era. Le prove girano anche su ogni pull request. In locale:
+
+```sh
+cd tests/db && npm ci && npm test
+```
+
+Quando aggiungi una migrazione, appendila anche a `supabase/schema.sql` e aggiungi il file a `RIESEGUI` in `tests/db/db.test.mjs` (controlla che si possa rieseguire).
+
+## Sicurezza del browser (CSP)
+
+`vercel.json` manda a ogni pagina una Content-Security-Policy: il browser esegue solo gli script del sito e quelli dei CDN usati (jsDelivr, cdnjs) e si collega solo a Supabase, EmailJS e ai CDN. Così un testo malevolo finito per errore nell'HTML non può far girare codice. Conseguenze pratiche:
+
+- niente `<script>` scritti dentro le pagine né `onclick="..."`: il codice va in un file `.js` (quelli delle singole pagine stanno in `js/pagine/`);
+- una nuova libreria da un altro CDN, o un Supabase su dominio personalizzato (non `*.supabase.co`), va aggiunta alla policy in `vercel.json`.
+
 ## App installabile (PWA)
 
-Il sito si installa sul telefono come un'app (`manifest.webmanifest`, `sw.js`, icone in `img/app/`). Su Android/Chrome compare un invito "Installa"; su iPhone le istruzioni per "Aggiungi a Home". Il service worker scarica sempre dalla rete pagine, CSS e JS (dopo un deploy si vede subito la versione nuova) e usa la cache solo offline (`offline.html`). Le chiamate a Supabase non passano mai dalla cache. Per svuotare le cache dei telefoni dopo cambi importanti, aumenta `VERSIONE` in `sw.js`.
+Il sito si installa sul telefono come un'app (`manifest.webmanifest`, `sw.js`, icone in `img/app/`). A ogni deploy la versione del service worker diventa quella del commit, così le app installate buttano da sole la cache vecchia. Su Android/Chrome compare un invito "Installa"; su iPhone le istruzioni per "Aggiungi a Home". Il service worker scarica sempre dalla rete pagine, CSS e JS (dopo un deploy si vede subito la versione nuova) e usa la cache solo offline (`offline.html`). Le chiamate a Supabase non passano mai dalla cache. Per svuotare le cache dei telefoni dopo cambi importanti, aumenta `VERSIONE` in `sw.js`.
 
 ## Anteprime dei link su WhatsApp
 

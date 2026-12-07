@@ -30,6 +30,7 @@ const PLACEHOLDERS = {
   __EMAILJS_PUBLIC_KEY__:  'EMAILJS_PUBLIC_KEY',
   __EMAILJS_SERVICE_ID__:  'EMAILJS_SERVICE_ID',
   __EMAILJS_TEMPLATE_ID__: 'EMAILJS_TEMPLATE_ID',
+  __VAPID_PUBLIC_KEY__:    'VAPID_PUBLIC_KEY',
 };
 
 function parseEnvFile(filePath) {
@@ -90,6 +91,15 @@ function main() {
       if (nuovo !== html) { fs.writeFileSync(file, nuovo); pagine++; }
     });
     console.log(`[build-config] og:image resa assoluta (${siteUrl}) in ${pagine} pagine.`);
+  }
+  // Solo durante il deploy: ogni rilascio ha la sua versione del service
+  // worker, così le app installate buttano la cache vecchia da sole
+  const sha = (process.env.GITHUB_SHA || '').slice(0, 8);
+  if (process.env.CI && sha) {
+    const swFile = path.join(ROOT, 'sw.js');
+    const sw = fs.readFileSync(swFile, 'utf8');
+    fs.writeFileSync(swFile, sw.replace(/const VERSIONE = '[^']*'/, `const VERSIONE = 'semmen-${sha}'`));
+    console.log(`[build-config] service worker: versione semmen-${sha}.`);
   }
   console.log(`[build-config] js/config.js generato (${sostituiti}/${Object.keys(PLACEHOLDERS).length} valori sostituiti).`);
   if (sostituiti < Object.keys(PLACEHOLDERS).length) {

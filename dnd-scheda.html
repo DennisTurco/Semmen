@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="css/dnd.css">
 </head>
 <body>
+  <a class="skip-link" href="#contenuto">Salta al contenuto</a>
 
   <!-- NAVBAR -->
   <nav class="navbar">
@@ -35,7 +36,7 @@
         <div class="navbar__logo seal-container"></div>
         La Setta del Semmen
       </a>
-      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false">
+      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false" aria-controls="navbar-menu">
         <span></span><span></span><span></span>
       </button>
       <div class="navbar__menu" id="navbar-menu">
@@ -56,6 +57,8 @@
       </div>
     </div>
   </nav>
+
+  <main id="contenuto" tabindex="-1">
 
   <div class="container" id="page-main" style="padding-top:2rem;padding-bottom:6rem;">
     <a href="dnd.html" class="btn btn--ghost" id="scheda-indietro"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>Torna alla campagna</a>
@@ -134,7 +137,7 @@
                 <img class="dnd-img-field__preview" id="pg-ritratto-preview" alt="">
                 <div class="dnd-img-field__inputs">
                   <input type="file" id="pg-ritratto-file" class="form-input" accept="image/*">
-                  <input type="text" id="pg-ritratto" class="form-input" placeholder="oppure incolla un URL" style="margin-top:0.5rem;">
+                  <input type="text" id="pg-ritratto" class="form-input" placeholder="oppure incolla un URL" aria-label="Indirizzo (URL) dell'immagine" style="margin-top:0.5rem;">
                 </div>
               </div>
             </div>
@@ -313,6 +316,8 @@
   </div>
 
   <!-- FOOTER -->
+  </main>
+
   <footer class="footer">
     <div class="footer__inner">
       <div class="footer__brand">

@@ -189,7 +189,11 @@
       <div class="dnd-sheet__actions dnd-sheet__actions--top">
         <button type="button" class="btn btn--outline" id="pg-condividi"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i>Condividi</button>
         <button type="button" class="btn btn--outline" id="pg-stampa"><i class="fa-solid fa-print" aria-hidden="true"></i>Stampa scheda</button>
-        ${editabile ? `<button type="button" class="btn btn--primary" id="pg-modifica"><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica scheda</button>` : ''}
+        ${editabile ? `
+          <button type="button" class="btn btn--ghost" id="pg-riposo-breve"><i class="fa-solid fa-mug-hot" aria-hidden="true"></i>Riposo breve</button>
+          <button type="button" class="btn btn--ghost" id="pg-riposo-lungo"><i class="fa-solid fa-campground" aria-hidden="true"></i>Riposo lungo</button>
+          ${(pg.livello || 1) < 20 ? `<button type="button" class="btn btn--ghost" id="pg-livello"><i class="fa-solid fa-angles-up" aria-hidden="true"></i>Sali di livello</button>` : ''}
+          <button type="button" class="btn btn--primary" id="pg-modifica"><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica scheda</button>` : ''}
       </div>
       <article class="dnd-sheet">
         ${stato ? `<span class="dnd-sheet__stamp">${stato.label}</span>` : ''}
@@ -346,8 +350,14 @@
     hintEl.classList.remove('dnd-hidden');
 
     schedaEl.querySelectorAll('[data-roll]').forEach(el => {
-      el.addEventListener('click', () => DND.tira(el.dataset.roll, Number(el.dataset.mod)));
+      el.addEventListener('click', () => {
+        const { tot } = DND.tira(el.dataset.roll, Number(el.dataset.mod));
+        if (el.dataset.roll === 'Iniziativa' && editabile) segnaIniziativa(tot);
+      });
     });
+    document.getElementById('pg-riposo-breve')?.addEventListener('click', riposoBreve);
+    document.getElementById('pg-riposo-lungo')?.addEventListener('click', riposoLungo);
+    document.getElementById('pg-livello')?.addEventListener('click', saliDiLivello);
     schedaEl.querySelectorAll('[data-zoom], .dnd-testo img').forEach(img => {
       img.addEventListener('click', () => DND.apriLightbox(img.src, img.alt));
     });
@@ -743,6 +753,231 @@
     el.setAttribute('aria-pressed', String(pg.ispirazione));
     el.querySelector('.dnd-mini__val').innerHTML = pg.ispirazione ? '✦' : '&nbsp;';
     salvaRitardato({ ispirazione: pg.ispirazione });
+  }
+
+  /* ── Iniziativa nel Tavolo ──────────────────────────────────────
+     Se il Master sta preparando un combattimento (ordine con qualcuno
+     dentro, non ancora iniziato), il tiro fatto dalla scheda ci entra. */
+  async function segnaIniziativa(valore) {
+    const { data: ini, error } = await db().from('dnd_iniziativa').select('attivo, voci').eq('campagna_id', pg.campagna_id).maybeSingle();
+    if (error || !ini || ini.attivo || !(ini.voci || []).length) return;
+    const { error: e2 } = await db().rpc('dnd_iniziativa_tiro', { p_personaggio_id: pg.id, p_valore: valore });
+    if (e2) { if (e2.code !== '55000') console.warn('[D&D] iniziativa:', e2.message); return; }
+    showToast(`Iniziativa ${valore} segnata nel Tavolo.`);
+  }
+
+  /* ── Riposi e salita di livello ──────────────────────────────── */
+  const CASTER_PIENO = /bard|chieric|cleric|druid|mago|wizard|stregon|sorcer/i;
+  const MEZZO_CASTER = /paladin|ranger/i;
+  const WARLOCK      = /warlock/i;
+  const DADO_CLASSE  = [[/barbar/i, 12], [/guerrier|fighter|paladin|ranger/i, 10], [/mago|wizard|stregon|sorcer/i, 6],
+                        [/bard|chieric|cleric|druid|monac|monk|ladr|rogue|warlock/i, 8]];
+  // Slot degli incantatori completi per livello del personaggio (1-20), dal 1° al 9° livello di incantesimo
+  const SLOT_PIENO = [null, [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1],
+    [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1]];
+  const multiclasse = () => /[\/,+&]/.test(pg.classe || '');
+
+  // Slot previsti dalle regole base (Manuale 2014) per la classe; null = non si sa (multiclasse, classe non magica)
+  function slotPerLivello(liv) {
+    const classe = pg.classe || '';
+    if (!classe || multiclasse()) return null;
+    if (CASTER_PIENO.test(classe)) return SLOT_PIENO[liv];
+    if (MEZZO_CASTER.test(classe)) return liv < 2 ? [] : SLOT_PIENO[Math.ceil(liv / 2)];
+    if (WARLOCK.test(classe)) {
+      const quanti = liv < 2 ? 1 : liv < 11 ? 2 : liv < 17 ? 3 : 4;
+      const livSlot = Math.min(5, Math.ceil(liv / 2));
+      return Array.from({ length: livSlot }, (_, i) => (i === livSlot - 1 ? quanti : 0));
+    }
+    return null;
+  }
+  const nove = arr => Array.from({ length: 9 }, (_, i) => Number((arr || [])[i]) || 0);
+  // Come li salva il modulo: fino all'ultimo livello che ha slot
+  const senzaZeriInCoda = arr => { const v = nove(arr); while (v.length && !v[v.length - 1]) v.pop(); return v; };
+  const testoSlot = arr => nove(arr).map((n, i) => (n ? `${n}×${i + 1}°` : '')).filter(Boolean).join(' · ') || 'nessuno';
+
+  // Dadi vita: tipi presenti nel testo ("2d10 + 1d8" → [10, 8]), altrimenti dalla classe
+  function tipiDado() {
+    const dal_testo = [...String(pg.dadi_vita || '').matchAll(/d\s*(\d+)/gi)].map(m => Number(m[1])).filter(Boolean);
+    if (dal_testo.length) return [...new Set(dal_testo)];
+    const c = DADO_CLASSE.find(([re]) => re.test(pg.classe || ''));
+    return c ? [c[1]] : [];
+  }
+  const modCos = () => DND.mod(pg.costituzione);
+  const formula = dado => `1d${dado}${modCos() ? (modCos() > 0 ? '+' : '') + modCos() : ''}`;
+
+  // Finestra di dialogo nativa: Esc, focus e sfondo li gestisce il browser
+  function dialogo(titolo, corpo) {
+    const d = document.createElement('dialog');
+    d.className = 'dnd-dialog';
+    d.setAttribute('aria-labelledby', 'dnd-dialog-titolo');
+    d.innerHTML = `
+      <button type="button" class="modal-box__close" data-chiudi aria-label="Chiudi">&times;</button>
+      <h2 class="pw-box__title" id="dnd-dialog-titolo">${titolo}</h2>
+      ${corpo}`;
+    document.body.appendChild(d);
+    d.querySelectorAll('[data-chiudi]').forEach(b => b.addEventListener('click', () => d.close()));
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });   // clic sullo sfondo
+    d.addEventListener('close', () => d.remove());
+    d.showModal();
+    return d;
+  }
+
+  async function salvaSubito(campi) {
+    clearTimeout(salvaTimer);
+    const payload = { ...daSalvare, ...campi };
+    daSalvare = {};
+    Object.assign(pg, campi);
+    const { error } = await db().from('dnd_personaggi').update(payload).eq('id', pg.id);
+    if (error) { showToast(`Scheda non salvata: ${error.message}`, 'error'); return false; }
+    return true;
+  }
+
+  function riposoBreve() {
+    const tipi = tipiDado();
+    const max = pg.pf_massimi || 0;
+    const patto = WARLOCK.test(pg.classe || '') && (pg.slot_spesi || []).some(Number);
+    const d = dialogo('Riposo breve', `
+      <p class="form-hint">Spendi i dadi vita che vuoi: ognuno fa recuperare il risultato più la Costituzione (${DND.fmtMod(modCos())}).</p>
+      <div class="dnd-riposo__stato">
+        <span>Punti ferita <strong data-r="pf">${pg.pf_attuali ?? max} / ${max || '—'}</strong></span>
+        <span>Dadi vita <strong data-r="dv">${dadiRimasti()} / ${contaDadi(pg.dadi_vita) || '—'}</strong></span>
+      </div>
+      ${tipi.length
+        ? `<div class="dnd-riposo__dadi">${tipi.map((t, i) => `<button type="button" class="btn btn--outline" data-dado="${t}" ${i ? '' : 'autofocus'}>Spendi un d${t}</button>`).join('')}</div>`
+        : '<p class="form-hint">Scrivi i dadi vita nella scheda (es. "3d10") per tirarli da qui.</p>'}
+      <ul class="dnd-riposo__log" aria-live="polite"></ul>
+      ${patto ? `<label class="form-checkbox" style="margin-top:0.75rem;"><input type="checkbox" data-patto checked>
+        <span class="form-checkbox__label">Recupera gli slot del Patto (warlock)</span></label>` : ''}
+      <div class="form-actions"><button type="button" class="btn btn--primary" data-fine ${tipi.length ? '' : 'autofocus'}>Fatto</button></div>`);
+    // A PF pieni o senza dadi vita non si tira più
+    const aggiornaBottoni = () => d.querySelectorAll('[data-dado]').forEach(b => {
+      b.disabled = dadiRimasti() <= 0 || !max || (pg.pf_attuali ?? max) >= max;
+    });
+    aggiornaBottoni();
+    d.querySelectorAll('[data-dado]').forEach(b => b.addEventListener('click', () => {
+      const r = DND.tiraFormula('Dado vita (riposo breve)', formula(b.dataset.dado), { minimoZero: true });
+      if (!r) return;
+      const prima = pg.pf_attuali ?? max;
+      pg.pf_attuali = Math.min(max, prima + r.totale);
+      pg.dadi_vita_rimasti = dadiRimasti() - 1;
+      salvaRitardato({ pf_attuali: pg.pf_attuali, dadi_vita_rimasti: pg.dadi_vita_rimasti });
+      d.querySelector('[data-r="pf"]').textContent = `${pg.pf_attuali} / ${max}`;
+      d.querySelector('[data-r="dv"]').textContent = `${dadiRimasti()} / ${contaDadi(pg.dadi_vita)}`;
+      d.querySelector('.dnd-riposo__log').insertAdjacentHTML('beforeend',
+        `<li>d${b.dataset.dado}: ${r.parti.join(' ')} → +${pg.pf_attuali - prima} PF</li>`);
+      aggiornaBottoni();
+    }));
+    d.querySelector('[data-fine]').addEventListener('click', async () => {
+      if (d.querySelector('[data-patto]')?.checked) await salvaSubito({ slot_spesi: [] });
+      d.close();
+    });
+    d.addEventListener('close', () => render());
+  }
+
+  function riposoLungo() {
+    const tot = contaDadi(pg.dadi_vita);
+    const recupera = tot ? Math.min(tot - dadiRimasti(), Math.max(1, Math.floor(tot / 2))) : 0;
+    const indeb = Number(pg.indebolimento) || 0;
+    const voci = [
+      pg.pf_massimi ? `Punti ferita al massimo (${pg.pf_massimi})` : null,
+      Number(pg.pf_temporanei) ? 'PF temporanei azzerati' : null,
+      (pg.slot_spesi || []).some(Number) ? 'Tutti gli slot incantesimo recuperati' : null,
+      recupera > 0 ? `${recupera} dad${recupera === 1 ? 'o' : 'i'} vita recuperat${recupera === 1 ? 'o' : 'i'}` : null,
+      indeb ? `Indebolimento da ${indeb} a ${indeb - 1}` : null,
+    ].filter(Boolean);
+    const d = dialogo('Riposo lungo', `
+      <p class="form-hint">Otto ore di sonno e guardie a turno. Alla fine:</p>
+      ${voci.length ? `<ul class="dnd-riposo__elenco">${voci.map(v => `<li>${v}</li>`).join('')}</ul>` : '<p>Sei già in piena forma: non cambia niente.</p>'}
+      <div class="form-actions">
+        <button type="button" class="btn btn--ghost" data-chiudi>Annulla</button>
+        <button type="button" class="btn btn--primary" data-ok ${voci.length ? 'autofocus' : 'disabled'}>Riposa</button>
+      </div>`);
+    d.querySelector('[data-ok]').addEventListener('click', async () => {
+      const ok = await salvaSubito({
+        ...(pg.pf_massimi ? { pf_attuali: pg.pf_massimi } : {}),
+        pf_temporanei: 0,
+        slot_spesi: [],
+        ...(tot ? { dadi_vita_rimasti: dadiRimasti() + Math.max(0, recupera) } : {}),
+        indebolimento: Math.max(0, indeb - 1),
+      });
+      d.close();
+      if (ok) { showToast('Riposo lungo completato: la compagnia riparte.'); render(); }
+    });
+  }
+
+  function saliDiLivello() {
+    const nuovo = (pg.livello || 1) + 1;
+    if (nuovo > 20) return;
+    const dado = tipiDado()[0] || null;
+    const mediaPf = dado ? Math.max(1, dado / 2 + 1 + modCos()) : '';
+    const dv = String(pg.dadi_vita || '').match(/^\s*(\d+)\s*d\s*(\d+)\s*$/i);
+    const nuoviDv = dv ? `${Number(dv[1]) + 1}d${dv[2]}` : null;
+    const bcPrima = DND.bonusCompetenza(pg);
+    const bcDopo  = 2 + Math.floor((nuovo - 1) / 4);
+    const slotNuovi = slotPerLivello(nuovo);
+    const slotCambiano = slotNuovi && testoSlot(slotNuovi) !== testoSlot(pg.slot_incantesimi);
+    const promemoria = [
+      [4, 8, 12, 16, 19].includes(nuovo) ? 'Aumento dei punteggi di caratteristica (o un talento)' : null,
+      'I nuovi privilegi della classe (e della sottoclasse)',
+      slotNuovi || CASTER_PIENO.test(pg.classe || '') ? 'Nuovi incantesimi da imparare o preparare' : null,
+      multiclasse() ? 'Multiclasse: dadi vita e slot vanno aggiornati a mano dal modulo' : null,
+    ].filter(Boolean);
+
+    const d = dialogo(`Sali al livello ${nuovo}`, `
+      <form class="dnd-livello-su" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="lv-pf">Punti ferita in più</label>
+          <div class="dnd-livello-su__pf">
+            <input class="form-input" id="lv-pf" type="number" min="1" max="99" required value="${mediaPf}">
+            ${dado ? `<button type="button" class="btn btn--outline" data-tira>Tira ${formula(dado)}</button>` : ''}
+          </div>
+          <p class="form-hint">${dado ? `Media del d${dado} (${dado / 2 + 1}) più la Costituzione (${DND.fmtMod(modCos())}), oppure tira.` : 'Scrivi quanti PF guadagni.'}</p>
+        </div>
+        <ul class="dnd-riposo__elenco">
+          <li>Punti ferita massimi: <strong>${pg.pf_massimi || 0} → <span data-pfmax>${(pg.pf_massimi || 0) + (Number(mediaPf) || 0)}</span></strong></li>
+          ${nuoviDv ? `<li>Dadi vita: <strong>${escapeHtml(pg.dadi_vita)} → ${nuoviDv}</strong></li>` : ''}
+          ${bcDopo !== bcPrima ? `<li>Bonus di competenza: <strong>${DND.fmtMod(bcPrima)} → ${DND.fmtMod(bcDopo)}</strong></li>` : ''}
+        </ul>
+        ${slotCambiano ? `<label class="form-checkbox"><input type="checkbox" data-slot-auto checked>
+          <span class="form-checkbox__label">Slot incantesimo: ${testoSlot(pg.slot_incantesimi)} → <strong>${testoSlot(slotNuovi)}</strong></span></label>` : ''}
+        <p class="form-hint" style="margin-top:1rem;">Da controllare a mano:</p>
+        <ul class="dnd-riposo__elenco">${promemoria.map(p => `<li>${p}</li>`).join('')}</ul>
+        <p class="pw-box__error" data-errore></p>
+        <div class="form-actions">
+          <button type="button" class="btn btn--ghost" data-chiudi>Annulla</button>
+          <button type="submit" class="btn btn--primary">Sali al livello ${nuovo}</button>
+        </div>
+      </form>`);
+    const input = d.querySelector('#lv-pf');
+    const anteprima = () => { d.querySelector('[data-pfmax]').textContent = (pg.pf_massimi || 0) + (Number(input.value) || 0); };
+    input.addEventListener('input', anteprima);
+    d.querySelector('[data-tira]')?.addEventListener('click', () => {
+      const r = DND.tiraFormula(`PF livello ${nuovo}`, formula(dado));
+      if (r) { input.value = Math.max(1, r.totale); anteprima(); }
+    });
+    d.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const piu = Math.round(Number(input.value));
+      if (!(piu >= 1 && piu <= 99)) { d.querySelector('[data-errore]').textContent = 'Scrivi quanti punti ferita guadagni (almeno 1).'; input.focus(); return; }
+      const max = pg.pf_massimi || 0;
+      const campi = {
+        livello: nuovo,
+        pf_massimi: max + piu,
+        pf_attuali: (pg.pf_attuali ?? max) + piu,
+        ...(nuoviDv ? { dadi_vita: nuoviDv, dadi_vita_rimasti: dadiRimasti() + 1 } : {}),
+        ...(pg.bonus_competenza != null ? { bonus_competenza: bcDopo } : {}),
+        ...(d.querySelector('[data-slot-auto]')?.checked ? { slot_incantesimi: senzaZeriInCoda(slotNuovi) } : {}),
+      };
+      const btn = e.submitter;
+      if (btn) btn.disabled = true;
+      const ok = await salvaSubito(campi);
+      d.close();
+      if (ok) { showToast(`${pg.nome} è salito al livello ${nuovo}!`); render(); }
+    });
+    input.focus();
+    input.select();
   }
 
   /* ── Modifica / creazione ───────────────────────────────────── */

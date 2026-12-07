@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#contenuto">Salta al contenuto</a>
 
   <!-- NAVBAR -->
   <nav class="navbar">
@@ -33,7 +34,7 @@
         <div class="navbar__logo seal-container"></div>
         La Setta del Semmen
       </a>
-      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false">
+      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false" aria-controls="navbar-menu">
         <span></span><span></span><span></span>
       </button>
       <div class="navbar__menu" id="navbar-menu">
@@ -54,6 +55,8 @@
       </div>
     </div>
   </nav>
+
+  <main id="contenuto" tabindex="-1">
 
   <div class="container--narrow" style="padding-top:3rem;padding-bottom:6rem;">
 
@@ -125,6 +128,8 @@
   </div>
 
   <!-- FOOTER -->
+  </main>
+
   <footer class="footer">
     <div class="footer__inner">
       <div class="footer__brand">

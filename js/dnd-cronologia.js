@@ -45,7 +45,7 @@ const DNDCronologia = (function () {
         <li class="dnd-tempo__voce ${v.nascosto ? 'is-nascosto' : ''} ${ctx.focus === v.id ? 'is-focus' : ''}" id="tempo-${v.id}">
           <span class="dnd-tempo__punto"><i class="fa-solid fa-${escapeHtml(v.icona || 'star')}" aria-hidden="true"></i></span>
           <article class="dnd-tempo__carta dnd-pergamena">
-            ${v.immagine ? `<img class="dnd-tempo__img" src="${escapeHtml(v.immagine)}" alt="" loading="lazy" data-zoom>` : ''}
+            ${v.immagine ? `<img class="dnd-tempo__img" src="${escapeHtml(v.immagine)}" alt="${escapeHtml(v.titolo)}" loading="lazy" data-zoom>` : ''}
             <div class="dnd-tempo__body">
               ${v.data_mondo ? `<p class="dnd-capitolo__meta">${escapeHtml(v.data_mondo)}</p>` : ''}
               <h3 class="dnd-tempo__titolo">${escapeHtml(v.titolo)}</h3>
@@ -136,7 +136,7 @@ const DNDCronologia = (function () {
                   <img class="dnd-img-field__preview" id="tempo-immagine-preview" alt="">
                   <div class="dnd-img-field__inputs">
                     <input type="file" id="tempo-immagine-file" class="form-input" accept="image/*">
-                    <input type="text" id="tempo-immagine" class="form-input" placeholder="oppure incolla un URL" style="margin-top:0.5rem;">
+                    <input type="text" id="tempo-immagine" class="form-input" placeholder="oppure incolla un URL" aria-label="Indirizzo (URL) dell'immagine" style="margin-top:0.5rem;">
                   </div>
                 </div>
               </div>

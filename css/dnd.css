@@ -1166,7 +1166,8 @@
   transition: transform var(--transition), box-shadow var(--transition);
   font: inherit;
 }
-.dnd-incontro:hover, .dnd-incontro:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.7); outline: none; }
+.dnd-incontro:hover, .dnd-incontro:focus-visible { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,0.7); }
+.dnd-incontro:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .dnd-incontro--alleato { border-left-color: #2d6a4f; }
 .dnd-incontro--ostile  { border-left-color: var(--blood-bright); }
 .dnd-incontro.is-caduto .dnd-incontro__img { filter: grayscale(1); }
@@ -1204,7 +1205,8 @@
   font: inherit;
   transition: transform var(--transition);
 }
-.dnd-mostro:hover, .dnd-mostro:focus-visible { transform: translateY(-4px) rotate(0.4deg); outline: none; }
+.dnd-mostro:hover, .dnd-mostro:focus-visible { transform: translateY(-4px) rotate(0.4deg); }
+.dnd-mostro:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .dnd-mostro__img { position: relative; width: 100%; aspect-ratio: 4 / 3; border-bottom: 3px solid var(--blood); }
 .dnd-mostro.is-sconfitto .dnd-mostro__img img { filter: grayscale(0.85) brightness(0.7); }
 .dnd-mostro__gs {
@@ -1459,6 +1461,7 @@
 .dnd-nodo:hover .dnd-nodo__dot,
 .dnd-nodo:focus-visible .dnd-nodo__dot { transform: scale(1.12); }
 .dnd-nodo:focus-visible { outline: none; }
+.dnd-nodo:focus-visible .dnd-nodo__dot { outline: 2px solid var(--gold); outline-offset: 3px; }
 .dnd-nodo.is-selected .dnd-nodo__dot { box-shadow: 0 0 0 1.5px var(--c), 0 0 0 6px rgba(201,168,76,0.75), 0 3px 8px rgba(0,0,0,0.5); }
 .dnd-nodo.is-origine .dnd-nodo__dot { animation: dnd-pulsa 1s ease-in-out infinite; }
 .dnd-nodo.is-nascosto { opacity: 0.55; }
@@ -2343,3 +2346,33 @@ input.dnd-iniziativa__val { padding: 0.25rem 0.3rem; width: 100%; }
   .st-personalita__voce .st-righe { flex: none; }
   .st-duo .st-titolo { font-size: 5.6pt !important; letter-spacing: 0.05em !important; white-space: nowrap; }
 }
+
+/* ============================================================
+   FINESTRE DELLA SCHEDA (riposi, salita di livello)
+   <dialog> nativo: Esc e focus li gestisce il browser
+   ============================================================ */
+.dnd-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;   /* il reset globale toglie il margine che centra i <dialog> */
+  height: fit-content;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg), var(--shadow-gold);
+  padding: 2.25rem 2rem 1.75rem;
+  width: min(460px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+.dnd-dialog::backdrop { background: var(--bg-overlay); backdrop-filter: blur(8px); }
+.dnd-dialog .pw-box__title { text-align: center; margin-bottom: 1rem; }
+.dnd-dialog .form-actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1.25rem; }
+.dnd-riposo__stato { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; margin: 1rem 0; font-family: var(--font-ui); font-size: var(--text-sm); color: var(--text-secondary); }
+.dnd-riposo__stato strong { color: var(--text-primary); font-size: var(--text-lg); margin-left: 0.25rem; }
+.dnd-riposo__dadi { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
+.dnd-riposo__log { list-style: none; margin: 0.75rem 0 0; padding: 0; font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text-secondary); text-align: center; }
+.dnd-riposo__elenco { margin: 0.5rem 0 0; padding-left: 1.25rem; line-height: 1.7; }
+.dnd-livello-su__pf { display: flex; gap: 0.5rem; }
+.dnd-livello-su__pf .form-input { max-width: 7rem; }

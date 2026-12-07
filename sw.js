@@ -7,16 +7,24 @@
  * - Librerie dai CDN: copia in cache aggiornata in background.
  * - Le chiamate a Supabase (dati, login) non passano mai dalla cache.
  *
- * Cambia VERSIONE per buttare le cache vecchie.
+ * - Notifiche push (nuovi eventi, capitoli D&D, sessioni, "tocca a te"):
+ *   le manda la Edge Function semmen-notifica, qui si mostrano e al tocco
+ *   si apre la pagina giusta.
+ *
+ * VERSIONE la riscrive il deploy (scripts/build-config.js) con il commit:
+ * ogni rilascio butta le cache vecchie da solo.
  */
-const VERSIONE = 'semmen-v1';
+const VERSIONE = 'semmen-v2';
 const STATICA  = `${VERSIONE}-statica`;
 const RUNTIME  = `${VERSIONE}-runtime`;
 
 const PRECACHE = [
-  './', 'index.html', 'offline.html', 'eventi.html', 'dnd.html', 'wiki.html',
+  './', 'index.html', 'offline.html', 'js/pagine/offline.js', 'eventi.html', 'dettaglio-evento.html',
+  'dnd.html', 'dnd-scheda.html', 'wiki.html',
   'css/style.css', 'css/theme.css', 'css/dnd.css',
-  'js/main.js', 'js/supabase-client.js',
+  'js/main.js', 'js/supabase-client.js', 'js/push.js', 'js/novita.js', 'js/pagine/home-1.js', 'js/pagine/home-2.js', 'js/eventi.js', 'js/dettaglio-evento.js', 'js/wiki.js',
+  'js/dnd-common.js', 'js/dnd.js', 'js/dnd-scheda.js', 'js/dnd-sessione.js', 'js/dnd-tavolo.js',
+  'js/dnd-tesoro.js', 'js/dnd-compendio.js', 'js/dnd-cronologia.js', 'js/dnd-mappa.js',
   'favicon.svg', 'manifest.webmanifest',
   'img/app/icon-192.png', 'img/app/icon-512.png',
 ];
@@ -78,8 +86,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   if (url.origin === self.location.origin) {
-    // Le anteprime per WhatsApp (/e/..., /c/...) e le API vanno sempre in rete
-    if (url.pathname.startsWith('/api/') || /^\/[ec]\//.test(url.pathname)) return;
+    // Le anteprime per WhatsApp (/e/, /c/, /s/, /p/) e le API vanno sempre in rete
+    if (url.pathname.startsWith('/api/') || /^\/[ecsp]\//.test(url.pathname)) return;
     if (req.mode === 'navigate' || /\.(html|css|js|webmanifest)$/.test(url.pathname)) {
       e.respondWith(primaRete(req));
     } else if (/\.(png|jpe?g|gif|webp|svg|ico|woff2?|ttf|mp3)$/.test(url.pathname)) {
@@ -90,4 +98,36 @@ self.addEventListener('fetch', e => {
 
   if (CDN.includes(url.hostname)) e.respondWith(aggiornaInBackground(req));
   // Tutto il resto (Supabase, EmailJS, Google...) passa senza cache
+});
+
+/* ── Notifiche push ──────────────────────────────────────────────
+   Il messaggio è un JSON { titolo, testo, url, tag, immagine }. */
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { testo: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.titolo || 'La Setta del Semmen', {
+    body: d.testo || '',
+    icon: 'img/app/icon-192.png',
+    badge: 'img/app/icon-192.png',
+    image: d.immagine || undefined,
+    tag: d.tag || undefined,          // stessa etichetta = sostituisce la precedente
+    renotify: !!d.tag,
+    lang: 'it',
+    data: { url: d.url || './' },
+  }));
+});
+
+// Al tocco: se il sito è già aperto lo si porta davanti sulla pagina
+// giusta, altrimenti si apre una finestra nuova
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const dest = new URL(e.notification.data?.url || './', self.registration.scope);
+  if (dest.origin !== self.location.origin) return;
+  e.waitUntil((async () => {
+    const finestre = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of finestre) {
+      if ('focus' in w) { await w.focus(); if ('navigate' in w) return w.navigate(dest.href); return; }
+    }
+    return self.clients.openWindow(dest.href);
+  })());
 });

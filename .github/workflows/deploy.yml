@@ -3,21 +3,48 @@ name: Deploy to Vercel
 on:
   push:
     branches: ["master"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: "vercel-production"
-  cancel-in-progress: false
 
 env:
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
   VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
 
 jobs:
+  # Prima del deploy: prove del database (permessi e funzioni su un
+  # Postgres vero, vedi tests/db) e controllo di sintassi del JavaScript.
+  # Se qualcosa fallisce il sito online resta com'era.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/db/package-lock.json
+
+      - name: Sintassi JavaScript
+        run: for f in js/*.js api/*.js sw.js scripts/*.js; do node --check "$f" || exit 1; done
+
+      - name: Prove del database
+        working-directory: tests/db
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
   deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
+    concurrency:
+      group: "vercel-production"
+      cancel-in-progress: false
     environment:
       name: production
       url: ${{ steps.deploy.outputs.url }}
@@ -38,6 +65,9 @@ jobs:
           EMAILJS_PUBLIC_KEY:  ${{ secrets.EMAILJS_PUBLIC_KEY }}
           EMAILJS_SERVICE_ID:  ${{ secrets.EMAILJS_SERVICE_ID }}
           EMAILJS_TEMPLATE_ID: ${{ secrets.EMAILJS_TEMPLATE_ID }}
+          # Chiave pubblica VAPID per le notifiche sul telefono (non segreta;
+          # la privata sta solo nei secrets della Edge Function)
+          VAPID_PUBLIC_KEY:    ${{ vars.VAPID_PUBLIC_KEY }}
           # Indirizzo pubblico del sito (es. https://semmen.vercel.app), per le
           # anteprime dei link su WhatsApp. Variabile del repository, non segreta.
           SITE_URL:            ${{ vars.SITE_URL }}

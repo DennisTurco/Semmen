@@ -1,0 +1,12 @@
+{
+  "name": "semmen-test-db",
+  "private": true,
+  "type": "module",
+  "description": "Prove dei permessi e delle funzioni del database (PGlite)",
+  "scripts": {
+    "test": "node db.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.15"
+  }
+}

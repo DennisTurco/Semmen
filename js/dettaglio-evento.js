@@ -86,6 +86,10 @@ let currentProfile = null;
     if (calUrl) {
       calBtn.href = calUrl;
       calBtn.classList.remove('hidden');
+      const ics = document.getElementById('evento-ics');
+      ics.classList.remove('hidden');
+      ics.addEventListener('click', () => scaricaIcs(evento.titolo,
+        [icsEvento({ ...ev, url: urlSito(`dettaglio-evento.html#${evento.id}`) }, `evento-${evento.id}`)]));
     }
   }
 
@@ -252,6 +256,7 @@ const fotoModal = document.getElementById('foto-modal');
 
 function apriFoto(f) {
   document.getElementById('foto-modal-img').src = f.url;
+  document.getElementById('foto-modal-img').alt = `Foto di ${f.autore}, ${formatData(f.created_at.slice(0, 10))}`;
   document.getElementById('foto-modal-meta').textContent =
     `Caricata da ${f.autore} · ${formatData(f.created_at.slice(0, 10))}`;
   fotoModal.classList.remove('hidden');

@@ -291,7 +291,7 @@
     return `
       <article class="dnd-capitolo" id="capitolo-${cap.id}" data-reveal>
         <div class="dnd-pergamena">
-          ${cap.immagine ? `<img class="dnd-capitolo__cover" src="${escapeHtml(cap.immagine)}" alt="" loading="lazy" data-zoom>` : ''}
+          ${cap.immagine ? `<img class="dnd-capitolo__cover" src="${escapeHtml(cap.immagine)}" alt="${escapeHtml(cap.titolo)}" loading="lazy" data-zoom>` : ''}
           <div class="dnd-capitolo__inner">
             ${meta ? `<p class="dnd-capitolo__meta">${escapeHtml(meta)}</p>` : ''}
             <h3 class="dnd-capitolo__title">${escapeHtml(cap.titolo)}</h3>
@@ -485,8 +485,8 @@
   function renderGalleriaEdit() {
     galleriaEl.innerHTML = galleria.map((im, i) => `
       <div class="dnd-galleria-edit__item">
-        <img src="${escapeHtml(im.url)}" alt="">
-        <input type="text" class="form-input" data-didascalia="${i}" value="${escapeHtml(im.didascalia)}" placeholder="Didascalia">
+        <img src="${escapeHtml(im.url)}" alt="${escapeHtml(im.didascalia || `Immagine ${i + 1}`)}">
+        <input type="text" class="form-input" data-didascalia="${i}" value="${escapeHtml(im.didascalia)}" placeholder="Didascalia" aria-label="Didascalia dell'immagine ${i + 1}">
         <button type="button" class="btn btn--ghost" data-rimuovi="${i}"><i class="fa-solid fa-trash" aria-hidden="true"></i>Rimuovi</button>
       </div>`).join('');
     galleriaEl.querySelectorAll('[data-didascalia]').forEach(inp => {

@@ -313,22 +313,34 @@ const DND = (function () {
   }
 
   /* ── Lightbox per le immagini della cronaca ─────────────────── */
+  let primaDelLightbox = null;
   function apriLightbox(src, didascalia) {
     let box = document.getElementById('dnd-lightbox');
     if (!box) {
       box = document.createElement('div');
       box.id = 'dnd-lightbox';
       box.className = 'dnd-lightbox';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Immagine ingrandita');
       box.innerHTML = `
         <button type="button" class="dnd-lightbox__close" aria-label="Chiudi">&times;</button>
         <figure><img alt=""><figcaption></figcaption></figure>`;
       document.body.appendChild(box);
-      box.addEventListener('click', e => { if (e.target.tagName !== 'IMG') box.classList.remove('is-open'); });
-      document.addEventListener('keydown', e => { if (e.key === 'Escape') box.classList.remove('is-open'); });
+      const chiudi = () => {
+        if (!box.classList.contains('is-open')) return;
+        box.classList.remove('is-open');
+        if (primaDelLightbox?.isConnected) primaDelLightbox.focus();
+      };
+      box.addEventListener('click', e => { if (e.target.tagName !== 'IMG') chiudi(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudi(); });
     }
+    primaDelLightbox = document.activeElement;
     box.querySelector('img').src = src;
+    box.querySelector('img').alt = didascalia || '';
     box.querySelector('figcaption').textContent = didascalia || '';
     box.classList.add('is-open');
+    box.querySelector('.dnd-lightbox__close').focus();
   }
 
   return {

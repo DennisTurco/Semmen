@@ -225,13 +225,31 @@ const DNDTavolo = (function () {
       </form>`;
   }
 
-  // Salva lo stato del combattimento (scrive solo il Master: nessun conflitto)
+  // Salva lo stato del combattimento. Scrive il Master; i giocatori possono
+  // solo aggiungere il proprio tiro dalla scheda prima dell'inizio
+  // (funzione dnd_iniziativa_tiro), e il tempo reale li fa arrivare qui.
   async function salvaIni(nuovo) {
     const riga = { campagna_id: ctx.campagna.id, attivo: false, round: 1, turno: 0, voci: [], ...ini, ...nuovo, updated_at: new Date().toISOString() };
     ini = riga;
     disegnaIniziativa();
     const { error } = await db().from('dnd_iniziativa').upsert(riga);
-    if (error) showToast(`Iniziativa non salvata: ${error.message}`, 'error');
+    if (error) { showToast(`Iniziativa non salvata: ${error.message}`, 'error'); return false; }
+    return true;
+  }
+
+  // "Tocca a te" sul telefono dei giocatori del personaggio di turno.
+  // Si aspetta un attimo: se il Master scorre più turni di fila parte
+  // solo l'ultimo. Senza notifiche configurate la chiamata fallisce in silenzio.
+  let timerTurno = null;
+  function avvisaTurno() {
+    clearTimeout(timerTurno);
+    const id = ctx.campagna.id;
+    timerTurno = setTimeout(() => {
+      const voce = ordinate()[ini?.turno];
+      if (!ini?.attivo || !voce?.personaggio_id || ctx.campagna.id !== id) return;
+      SemmenAuth.client.functions.invoke('semmen-notifica', { body: { turno_campagna_id: id } })
+        .catch(() => { /* notifiche non attive: pazienza */ });
+    }, 1500);
   }
 
   function disegnaIniziativa() {
@@ -304,10 +322,10 @@ const DNDTavolo = (function () {
       showToast('Iniziativa tirata per chi mancava.');
     } else if (azione === 'inizia') {
       if (voci.some(v => v.valore == null) && !confirm('Qualcuno non ha ancora un valore di iniziativa: iniziare lo stesso?')) return;
-      salvaIni({ attivo: true, round: 1, turno: 0 });
+      salvaIni({ attivo: true, round: 1, turno: 0 }).then(ok => ok && avvisaTurno());
     } else if (azione === 'avanti' && n) {
       const fine = ini.turno + 1 >= n;
-      salvaIni({ turno: fine ? 0 : ini.turno + 1, round: fine ? ini.round + 1 : ini.round });
+      salvaIni({ turno: fine ? 0 : ini.turno + 1, round: fine ? ini.round + 1 : ini.round }).then(ok => ok && avvisaTurno());
     } else if (azione === 'indietro' && n) {
       if (ini.turno === 0 && ini.round === 1) return;
       const inizio = ini.turno === 0;

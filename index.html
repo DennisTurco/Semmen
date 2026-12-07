@@ -23,9 +23,11 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#contenuto">Salta al contenuto</a>
 
   <!-- NAVBAR -->
   <nav class="navbar">
@@ -34,7 +36,7 @@
         <div class="navbar__logo seal-container"></div>
         La Setta del Semmen
       </a>
-      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false">
+      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false" aria-controls="navbar-menu">
         <span></span><span></span><span></span>
       </button>
       <div class="navbar__menu" id="navbar-menu">
@@ -55,6 +57,8 @@
       </div>
     </div>
   </nav>
+
+  <main id="contenuto" tabindex="-1">
 
   <!-- SPLASH SCREEN (prima visita per sessione) -->
   <div id="splash" aria-hidden="true">
@@ -94,6 +98,9 @@
 
     <a href="#chi-siamo" class="hero__scroll" aria-label="Scorri verso il basso">Scendi</a>
   </section>
+
+  <!-- SEZIONE: Novità dall'ultima visita (solo con l'accesso, js/novita.js) -->
+  <section class="home-section home-section--novita hidden" id="novita" aria-label="Novità"></section>
 
   <!-- SEZIONE: Chi siamo -->
   <section class="home-section" id="chi-siamo">
@@ -181,6 +188,8 @@
   </section>
 
   <!-- FOOTER -->
+  </main>
+
   <footer class="footer">
     <div class="footer__inner">
       <div class="footer__brand">
@@ -199,159 +208,8 @@
   <script src="js/config.js"></script>
   <script src="js/supabase-client.js"></script>
   <script src="js/main.js"></script>
-  <script>
-    /* ── Nascondi "Candidati" a chi è già membro ──────────────── */
-    (async function hideCandidatiSeGiaMembro() {
-      if (!SemmenAuth.configured) return;
-      const profile = await SemmenAuth.getProfile();
-      if (profile && profile.role !== 'utente') {
-        const btn  = document.getElementById('hero-candidati-btn');
-        const card = document.getElementById('feature-candidati-card');
-        if (btn)  btn.remove();
-        if (card) card.remove();
-      }
-    })();
-
-    /* ── Splash screen ──────────────────────────────────────── */
-    (function initSplash() {
-      if (sessionStorage.getItem('semmen_splash_shown')) {
-        document.getElementById('splash').remove();
-        return;
-      }
-      sessionStorage.setItem('semmen_splash_shown', '1');
-
-      const splash  = document.getElementById('splash');
-      const textEl  = document.getElementById('splash-text');
-      const PHRASE  = 'ORDO ARCANUS MEMORUM';
-      let i = 0;
-
-      // Typewriter dopo la rotazione del sigillo
-      setTimeout(() => {
-        const timer = setInterval(() => {
-          textEl.textContent = PHRASE.slice(0, ++i);
-          if (i >= PHRASE.length) {
-            clearInterval(timer);
-            setTimeout(() => {
-              splash.classList.add('fade-out');
-              setTimeout(() => splash.remove(), 950);
-            }, 900);
-          }
-        }, 75);
-      }, 1100);
-    })();
-
-    /* ── Particelle fluttuanti ──────────────────────────────── */
-    (function initParticles() {
-      const canvas = document.getElementById('particles-canvas');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      const CHAR  = '✦';
-      const COUNT = 38;
-      let particles = [];
-
-      function resize() {
-        const hero = canvas.parentElement;
-        canvas.width  = hero.offsetWidth;
-        canvas.height = hero.offsetHeight;
-      }
-      resize();
-      window.addEventListener('resize', resize);
-
-      for (let i = 0; i < COUNT; i++) {
-        particles.push({
-          x:       Math.random() * canvas.width,
-          y:       Math.random() * canvas.height,
-          size:    Math.random() * 9 + 5,
-          speed:   Math.random() * 0.28 + 0.08,
-          opacity: Math.random() * 0.35 + 0.05,
-          drift:   (Math.random() - 0.5) * 0.18,
-          phase:   Math.random() * Math.PI * 2,
-        });
-      }
-
-      function draw() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        const t = Date.now() * 0.0008;
-        particles.forEach(p => {
-          const alpha = p.opacity + Math.sin(t + p.phase) * 0.08;
-          ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-          ctx.font = `${p.size}px serif`;
-          ctx.fillStyle = '#c9a84c';
-          ctx.fillText(CHAR, p.x, p.y);
-          p.y -= p.speed;
-          p.x += p.drift;
-          if (p.y < -16) { p.y = canvas.height + 16; p.x = Math.random() * canvas.width; }
-          if (p.x < -16) p.x = canvas.width + 16;
-          if (p.x > canvas.width + 16) p.x = -16;
-        });
-        ctx.globalAlpha = 1;
-        requestAnimationFrame(draw);
-      }
-      draw();
-    })();
-  </script>
-  <script>
-    // Statistiche con animazione scramble all'entrata in viewport
-    (async () => {
-    const statsEl = document.getElementById('stats-strip');
-    if (statsEl && CONFIG.stats) {
-      // "Membri" riflette il numero di Discepoli censiti (stessa fonte
-      // della pagina Discepoli), non un valore statico da config.js.
-      let membri = CONFIG.stats.members;
-      if (SemmenAuth.configured) {
-        const { count, error } = await SemmenAuth.db()
-          .from('discepoli')
-          .select('*', { count: 'exact', head: true });
-        if (!error && count) membri = String(count);
-      }
-
-      const statData = [
-        { label: 'Membri',          value: membri },
-        { label: 'Meme Catalogati', value: CONFIG.stats.memes    },
-        { label: 'Eresie Soppresse',value: CONFIG.stats.heresies },
-        { label: 'Anni di Attività',value: CONFIG.stats.years    },
-      ];
-
-      statsEl.innerHTML = statData.map(s => `
-        <div class="stat-item">
-          <span class="stat-item__value" data-final="${s.value}">·</span>
-          <span class="stat-item__label">${s.label}</span>
-        </div>
-      `).join('');
-
-      function scrambleStat(el, finalValue, delay) {
-        const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789✦∞ⅠⅡⅢⅣ◯';
-        const DURATION = 1100;
-        setTimeout(() => {
-          const startTime = Date.now();
-          function step() {
-            const elapsed  = Date.now() - startTime;
-            const progress = Math.min(elapsed / DURATION, 1);
-            const revealed = Math.floor(progress * finalValue.length);
-            let display = '';
-            for (let j = 0; j < finalValue.length; j++) {
-              if (j < revealed) display += finalValue[j];
-              else display += CHARS[Math.floor(Math.random() * CHARS.length)];
-            }
-            el.textContent = display;
-            if (progress < 1) requestAnimationFrame(step);
-            else el.textContent = finalValue;
-          }
-          requestAnimationFrame(step);
-        }, delay);
-      }
-
-      const obs = new IntersectionObserver(entries => {
-        if (!entries[0].isIntersecting) return;
-        obs.disconnect();
-        statsEl.querySelectorAll('.stat-item__value').forEach((el, i) => {
-          scrambleStat(el, el.dataset.final, i * 180);
-        });
-      }, { threshold: 0.4 });
-
-      obs.observe(statsEl);
-    }
-    })();
-  </script>
+  <script src="js/novita.js"></script>
+  <script src="js/pagine/home-1.js"></script>
+  <script src="js/pagine/home-2.js"></script>
 </body>
 </html>

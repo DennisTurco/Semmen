@@ -57,10 +57,12 @@
   if (isAdmin) document.getElementById('tab-btn-utenti').classList.remove('hidden');
 
   tabBtns.forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
     btn.addEventListener('click', () => {
-      tabBtns.forEach(b => b.classList.remove('active'));
+      tabBtns.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
       tabPanels.forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
       history.replaceState(null, '', `#${btn.dataset.tab}`);
     });
@@ -539,7 +541,7 @@
         <td>${escapeHtml(p.prezzo || '—')}</td>
         <td>
           <label class="form-checkbox" title="Rende il prodotto acquistabile o lo segna come non disponibile">
-            <input type="checkbox" data-disponibile="${p.id}" ${p.disponibile ? 'checked' : ''}>
+            <input type="checkbox" data-disponibile="${p.id}" aria-label="Disponibile: ${escapeHtml(p.nome)}" ${p.disponibile ? 'checked' : ''}>
           </label>
         </td>
         <td>${p.riservato ? '<i class="fa-solid fa-lock" aria-hidden="true"></i> Sì' : '—'}</td>
@@ -713,21 +715,21 @@
       <tr>
         <td>${u.full_name || '—'}</td>
         <td>${u.username || '—'}</td>
-        <td>${u.email}</td>
+        <td>${escapeHtml(u.email)}</td>
         <td>
-          <select class="form-select" data-role-for="${u.id}" ${u.id === profile.id ? 'disabled title="Non puoi modificare il tuo stesso ruolo"' : ''}>
+          <select class="form-select" data-role-for="${u.id}" aria-label="Ruolo di ${escapeHtml(u.full_name || u.email)}" ${u.id === profile.id ? 'disabled title="Non puoi modificare il tuo stesso ruolo"' : ''}>
             ${ROLES.map(r => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${SemmenAuth.ROLE_LABELS[r]}</option>`).join('')}
           </select>
         </td>
         <td>
-          <select class="form-select" data-grado-for="${u.id}">
+          <select class="form-select" data-grado-for="${u.id}" aria-label="Grado di ${escapeHtml(u.full_name || u.email)}">
             <option value="">— Nessuno —</option>
             ${gradiList.map(g => `<option value="${g.id}" ${g.id === u.grado_id ? 'selected' : ''}>${g.simbolo ? g.simbolo + ' ' : ''}${g.nome}</option>`).join('')}
           </select>
         </td>
         <td>${puntiDi[u.id] ?? '—'}</td>
         <td>
-          <select class="form-select" data-invitante-for="${u.id}">
+          <select class="form-select" data-invitante-for="${u.id}" aria-label="Invitato da (per ${escapeHtml(u.full_name || u.email)})">
             <option value="">— Nessuno —</option>
             ${directory.filter(d => d.id !== u.id).map(d => `<option value="${d.id}" ${d.id === u.invitato_da ? 'selected' : ''}>${escapeHtml(d.display_name)}</option>`).join('')}
           </select>

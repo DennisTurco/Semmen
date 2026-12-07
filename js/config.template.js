@@ -19,6 +19,14 @@ const CONFIG = {
     anonKey: "__SUPABASE_ANON_KEY__",
   },
 
+  /* ── NOTIFICHE PUSH ──────────────────────────────────────────
+     Chiave pubblica VAPID (vedi README, "Notifiche sul telefono").
+     Finché resta al placeholder, la sezione notifiche in Account
+     spiega che non sono ancora attive. */
+  push: {
+    vapidPublicKey: "__VAPID_PUBLIC_KEY__",
+  },
+
   /* ── EMAIL (EmailJS) ───────────────────────────────────────── */
   email: {
     publicKey:  "__EMAILJS_PUBLIC_KEY__",
@@ -172,3 +180,4 @@ Object.freeze(CONFIG);
 Object.freeze(CONFIG.site);
 Object.freeze(CONFIG.supabase);
 Object.freeze(CONFIG.email);
+Object.freeze(CONFIG.push);

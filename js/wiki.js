@@ -164,6 +164,7 @@ window.addEventListener('hashchange', handleRoute);
 async function loadPage(pageId) {
   document.querySelectorAll('.wiki-sidebar__item').forEach(a => {
     a.classList.toggle('active', a.dataset.page === pageId);
+    if (a.dataset.page === pageId) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 
   const { data, error } = await SemmenAuth.db()

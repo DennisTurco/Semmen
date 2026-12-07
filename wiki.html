@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <a class="skip-link" href="#contenuto">Salta al contenuto</a>
 
   <!-- NAVBAR -->
   <nav class="navbar">
@@ -34,7 +35,7 @@
         <div class="navbar__logo seal-container"></div>
         La Setta del Semmen
       </a>
-      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false">
+      <button class="navbar__burger" id="navbar-burger" aria-label="Apri menu" aria-expanded="false" aria-controls="navbar-menu">
         <span></span><span></span><span></span>
       </button>
       <div class="navbar__menu" id="navbar-menu">
@@ -55,6 +56,8 @@
       </div>
     </div>
   </nav>
+
+  <main id="contenuto" tabindex="-1">
 
   <!-- ACCESSO RISERVATO (per pagine protette: serve login + grado ≥ Compagno) -->
   <div class="pw-overlay hidden" id="pw-overlay">
@@ -99,7 +102,7 @@
     </aside>
 
     <!-- MAIN CONTENT -->
-    <main class="wiki-content" id="wiki-content">
+    <div class="wiki-content" id="wiki-content">
       <!-- Visibile solo a Editor/Admin (gestito da wiki.js) -->
       <div class="wiki-toolbar hidden" id="wiki-toolbar">
         <button type="button" class="btn btn--outline" id="wiki-edit-btn"><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica</button>
@@ -153,15 +156,15 @@
           </label>
 
           <div class="wiki-editor__format" role="toolbar" aria-label="Formattazione">
-            <button type="button" data-format="bold" title="Grassetto (Ctrl+B)"><i class="fa-solid fa-bold" aria-hidden="true"></i></button>
-            <button type="button" data-format="italic" title="Corsivo (Ctrl+I)"><i class="fa-solid fa-italic" aria-hidden="true"></i></button>
-            <button type="button" data-format="h2" title="Titolo">H2</button>
-            <button type="button" data-format="h3" title="Sottotitolo">H3</button>
-            <button type="button" data-format="list" title="Elenco"><i class="fa-solid fa-list-ul" aria-hidden="true"></i></button>
-            <button type="button" data-format="quote" title="Citazione"><i class="fa-solid fa-quote-left" aria-hidden="true"></i></button>
-            <button type="button" data-format="code" title="Codice"><i class="fa-solid fa-code" aria-hidden="true"></i></button>
-            <button type="button" data-format="link" title="Link"><i class="fa-solid fa-link" aria-hidden="true"></i></button>
-            <button type="button" data-format="hr" title="Separatore"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
+            <button type="button" data-format="bold" aria-label="Grassetto (Ctrl+B)" title="Grassetto (Ctrl+B)"><i class="fa-solid fa-bold" aria-hidden="true"></i></button>
+            <button type="button" data-format="italic" aria-label="Corsivo (Ctrl+I)" title="Corsivo (Ctrl+I)"><i class="fa-solid fa-italic" aria-hidden="true"></i></button>
+            <button type="button" data-format="h2" aria-label="Titolo" title="Titolo">H2</button>
+            <button type="button" data-format="h3" aria-label="Sottotitolo" title="Sottotitolo">H3</button>
+            <button type="button" data-format="list" aria-label="Elenco" title="Elenco"><i class="fa-solid fa-list-ul" aria-hidden="true"></i></button>
+            <button type="button" data-format="quote" aria-label="Citazione" title="Citazione"><i class="fa-solid fa-quote-left" aria-hidden="true"></i></button>
+            <button type="button" data-format="code" aria-label="Codice" title="Codice"><i class="fa-solid fa-code" aria-hidden="true"></i></button>
+            <button type="button" data-format="link" aria-label="Link" title="Link"><i class="fa-solid fa-link" aria-hidden="true"></i></button>
+            <button type="button" data-format="hr" aria-label="Separatore" title="Separatore"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
           </div>
 
           <p class="alert alert--info hidden" id="wiki-ed-hint">
@@ -189,11 +192,13 @@
           </div>
         </form>
       </section>
-    </main>
+    </div>
 
   </div>
 
   <!-- FOOTER -->
+  </main>
+
   <footer class="footer">
     <div class="footer__inner">
       <div class="footer__brand">

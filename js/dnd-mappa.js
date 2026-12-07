@@ -128,17 +128,17 @@ const DNDMappa = (function () {
             </div>` : ''}
           <div class="dnd-mappa ${modifica ? 'is-editing' : ''} ${modifica ? 'strumento-' + strumento : ''}" id="dnd-mappa">
             <div class="dnd-mappa__stage ${mappa.immagine ? '' : 'dnd-mappa__stage--pergamena'}" id="dnd-mappa-stage">
-              ${mappa.immagine ? `<img src="${escapeHtml(mappa.immagine)}" alt="" draggable="false" id="dnd-mappa-img">` : `<span class="dnd-mappa__rosa" aria-hidden="true"></span>`}
+              ${mappa.immagine ? `<img src="${escapeHtml(mappa.immagine)}" alt="Mappa: ${escapeHtml(mappa.titolo || '')}" draggable="false" id="dnd-mappa-img">` : `<span class="dnd-mappa__rosa" aria-hidden="true"></span>`}
               <svg class="dnd-mappa__linee" id="dnd-mappa-linee" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
               <div id="dnd-mappa-etichette"></div>
               <div id="dnd-mappa-nodi"></div>
             </div>
             <div class="dnd-mappa__controls">
-              <button type="button" data-zoom="1.5" aria-label="Ingrandisci" title="Ingrandisci"><i class="fa-solid fa-plus"></i></button>
-              <button type="button" data-zoom="0.667" aria-label="Rimpicciolisci" title="Rimpicciolisci"><i class="fa-solid fa-minus"></i></button>
-              <button type="button" data-zoom="reset" aria-label="Vista intera" title="Vista intera"><i class="fa-solid fa-expand"></i></button>
+              <button type="button" data-zoom="1.5" aria-label="Ingrandisci" title="Ingrandisci"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+              <button type="button" data-zoom="0.667" aria-label="Rimpicciolisci" title="Rimpicciolisci"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
+              <button type="button" data-zoom="reset" aria-label="Vista intera" title="Vista intera"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
             </div>
-            <div class="dnd-mappa__info dnd-pergamena dnd-hidden" id="dnd-mappa-info" role="dialog" aria-live="polite"></div>
+            <div class="dnd-mappa__info dnd-pergamena dnd-hidden" id="dnd-mappa-info" role="region" aria-label="Dettagli del luogo" aria-live="polite"></div>
           </div>
           <p class="dnd-mappa__hint">Clicca un luogo per i dettagli · Trascina per muoverti · Ctrl + rotellina o pizzico per lo zoom</p>
           ${punti.length ? `
@@ -579,7 +579,7 @@ const DNDMappa = (function () {
                 <img class="dnd-img-field__preview" id="mappa-immagine-preview" alt="">
                 <div class="dnd-img-field__inputs">
                   <input type="file" id="mappa-immagine-file" class="form-input" accept="image/*">
-                  <input type="text" id="mappa-immagine" class="form-input" placeholder="oppure incolla un URL" style="margin-top:0.5rem;">
+                  <input type="text" id="mappa-immagine" class="form-input" placeholder="oppure incolla un URL" aria-label="Indirizzo (URL) dell'immagine" style="margin-top:0.5rem;">
                 </div>
               </div>
               <p class="form-hint">Lascia vuoto per disegnare su una pergamena bianca: i luoghi e i percorsi bastano a raccontare il viaggio.</p>
@@ -629,7 +629,7 @@ const DNDMappa = (function () {
                   <img class="dnd-img-field__preview" id="punto-immagine-preview" alt="">
                   <div class="dnd-img-field__inputs">
                     <input type="file" id="punto-immagine-file" class="form-input" accept="image/*">
-                    <input type="text" id="punto-immagine" class="form-input" placeholder="oppure incolla un URL" style="margin-top:0.5rem;">
+                    <input type="text" id="punto-immagine" class="form-input" placeholder="oppure incolla un URL" aria-label="Indirizzo (URL) dell'immagine" style="margin-top:0.5rem;">
                   </div>
                 </div>
               </div>

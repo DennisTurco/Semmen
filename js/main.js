@@ -37,7 +37,7 @@
   btn.className = 'torna-su';
   btn.setAttribute('aria-label', 'Torna in cima alla pagina');
   btn.textContent = '↑';
-  btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   document.addEventListener('DOMContentLoaded', () => document.body.appendChild(btn));
   window.addEventListener('scroll', () => {
     btn.classList.toggle('is-visible', window.scrollY > window.innerHeight * 1.5);
@@ -241,19 +241,25 @@ function ymdhms(d) {
   return `${ymd(d)}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`;
 }
 
-function googleCalendarUrl(ev) {
+// Inizio e fine per i calendari: con orario, oppure giorni interi
+// (fine esclusiva, come vogliono Google Calendar e il formato .ics)
+function intervalloCalendario(ev) {
   const giorno = dataLocale(ev.data);
   if (!giorno) return null;
-
-  let dates;
   const orario = intervalloOrario(ev);
-  if (orario) {
-    dates = `${ymdhms(orario.inizio)}/${ymdhms(orario.fine)}`;
-  } else {
-    const fine = new Date(giorno);
-    fine.setDate(fine.getDate() + (giorniEvento(ev) || giorniDaDurata(ev.durata))); // data di fine esclusiva
-    dates = `${ymd(giorno)}/${ymd(fine)}`;
-  }
+  if (orario) return { orario: true, ...orario };
+  const fine = new Date(giorno);
+  fine.setDate(fine.getDate() + (giorniEvento(ev) || giorniDaDurata(ev.durata)));
+  return { orario: false, inizio: giorno, fine };
+}
+
+function googleCalendarUrl(ev) {
+  const t = intervalloCalendario(ev);
+  if (!t) return null;
+  const orario = t.orario;
+  const dates = orario
+    ? `${ymdhms(t.inizio)}/${ymdhms(t.fine)}`
+    : `${ymd(t.inizio)}/${ymd(t.fine)}`;
 
   const dettagli = [
     ev.descrizione,
@@ -271,6 +277,57 @@ function googleCalendarUrl(ev) {
   if (orario) params.set('ctz', 'Europe/Rome');
   if (ev.luogo) params.set('location', ev.luogo);
   return `https://calendar.google.com/calendar/render?${params}`;
+}
+
+/* ── File .ics (iPhone, Outlook, qualsiasi calendario) ───────────
+   scaricaIcs('Nome', [icsEvento(ev, 'id-unico')]) scarica un file che
+   il telefono apre con "Aggiungi al calendario". Lo stesso formato lo
+   usa il calendario a cui ci si iscrive (api/calendario.js). */
+const icsTesto = s => String(s ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[;,]/g, m => `\\${m}`);
+const icsUtc = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+// Righe lunghe spezzate come vuole il formato (a capo + spazio)
+function icsPiega(riga) {
+  const c = Array.from(riga);
+  const out = [];
+  for (let i = 0; i < c.length; i += 60) out.push((i ? ' ' : '') + c.slice(i, i + 60).join(''));
+  return out.join('\r\n');
+}
+
+function icsEvento(ev, uid) {
+  const t = intervalloCalendario(ev);
+  if (!t) return null;
+  const date = t.orario
+    ? [`DTSTART:${icsUtc(t.inizio)}`, `DTEND:${icsUtc(t.fine)}`]
+    : [`DTSTART;VALUE=DATE:${ymd(t.inizio)}`, `DTEND;VALUE=DATE:${ymd(t.fine)}`];
+  return [
+    'BEGIN:VEVENT', `UID:${uid}@semmen`, `DTSTAMP:${icsUtc(new Date())}`, ...date,
+    `SUMMARY:${icsTesto(ev.titolo)}`,
+    ev.luogo ? `LOCATION:${icsTesto(ev.luogo)}` : null,
+    ev.descrizione ? `DESCRIPTION:${icsTesto(ev.descrizione)}` : null,
+    ev.url ? `URL:${ev.url}` : null,
+    'END:VEVENT',
+  ].filter(Boolean).map(icsPiega).join('\r\n');
+}
+
+function scaricaIcs(nome, eventi) {
+  const testo = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//La Setta del Semmen//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    ...eventi.filter(Boolean), 'END:VCALENDAR'].join('\r\n') + '\r\n';
+  const url = URL.createObjectURL(new Blob([testo], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${String(nome).replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) || 'evento'}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// Indirizzo del calendario a cui iscriversi (webcal:// lo apre l'app
+// Calendario del telefono). Facoltativo: solo una campagna D&D.
+function urlCalendarioIscrizione(campagnaId) {
+  const u = new URL('calendario.ics', location.href);
+  if (campagnaId) u.searchParams.set('campagna', campagnaId);
+  return u.href.replace(/^https?:/, 'webcal:');
 }
 
 /* ── Testo sicuro dentro innerHTML ───────────────────────────────
@@ -485,6 +542,14 @@ function showToast(message, type = 'success') {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch(err => console.warn('[PWA] service worker:', err));
+      // Notifiche push già attive: si ricollega il dispositivo all'utente
+      // entrato (lo script serve solo se il permesso è già stato dato)
+      if (window.Notification && Notification.permission === 'granted' && typeof SemmenPush === 'undefined'
+          && typeof SemmenAuth !== 'undefined' && SemmenAuth.configured) {
+        const s = document.createElement('script');
+        s.src = 'js/push.js';
+        document.body.appendChild(s);
+      }
     });
   }
 
@@ -530,4 +595,124 @@ function showToast(message, type = 'success') {
   if (ios) {
     setTimeout(() => mostraBanner('Aggiungi la Setta alla schermata Home: tocca Condividi ⬆︎ e poi "Aggiungi a Home".', false), 6000);
   }
+})();
+
+/* ── Accessibilità: finestre e comandi da tastiera ────────────────
+   Vale per tutte le finestre del sito (.modal-overlay), comprese quelle
+   create dalle pagine D&D:
+   - hanno ruolo di dialogo e il titolo come nome;
+   - all'apertura il focus entra nella finestra, alla chiusura torna dov'era;
+   - Tab resta dentro la finestra, Esc la chiude (con il suo pulsante
+     di chiusura, così ogni pagina fa la sua pulizia come col clic).
+   Inoltre gli elementi cliccabili che non sono pulsanti (tiri dalla
+   scheda, immagini da ingrandire) diventano raggiungibili col Tab e si
+   attivano con Invio o Spazio. */
+(function initAccessibilita() {
+  const FOCUSABILI = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const CLICCABILI = '[data-roll], [data-prepara], [data-zoom], [data-zoom-src], .dnd-testo img';
+  const aperte = new Map();   // finestra aperta → elemento che aveva il focus prima
+  // Ultimo elemento col focus fuori dalle finestre: le pagine spesso spostano
+  // il focus nel modulo prima che l'osservatore veda la finestra aprirsi
+  let ultimoFuori = null;
+  document.addEventListener('focusin', e => { if (!e.target.closest?.('.modal-overlay')) ultimoFuori = e.target; });
+  document.addEventListener('click', e => {
+    const el = e.target.closest?.('button, a[href], [role="button"], [tabindex]');
+    if (el && !el.closest('.modal-overlay')) ultimoFuori = el;
+  }, true);
+  const visibile = el => !el.classList.contains('hidden');
+  const focusabili = box => [...box.querySelectorAll(FOCUSABILI)].filter(el => el.offsetParent !== null || el === document.activeElement);
+
+  function preparaDialogo(overlay) {
+    const box = overlay.querySelector('.modal-box') || overlay;
+    if (box.hasAttribute('role')) return box;
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    const titolo = box.querySelector('h1, h2, h3');
+    if (titolo) {
+      if (!titolo.id) titolo.id = `dialogo-${Math.random().toString(36).slice(2, 8)}`;
+      box.setAttribute('aria-labelledby', titolo.id);
+    } else if (!box.hasAttribute('aria-label')) {
+      box.setAttribute('aria-label', 'Finestra');
+    }
+    return box;
+  }
+
+  function controlla(overlay) {
+    if (visibile(overlay) && !aperte.has(overlay)) {
+      const attivo = document.activeElement;
+      aperte.set(overlay, attivo && !overlay.contains(attivo) && attivo !== document.body ? attivo : ultimoFuori);
+      const box = preparaDialogo(overlay);
+      // Il focus entra solo se la pagina non l'ha già messo dentro (es. autofocus)
+      requestAnimationFrame(() => {
+        if (box.contains(document.activeElement)) return;
+        const primo = box.querySelector('[autofocus]') || focusabili(box).find(el => !el.matches('.modal-box__close, [data-close]')) || focusabili(box)[0];
+        (primo || box).focus({ preventScroll: false });
+      });
+    } else if (!visibile(overlay) && aperte.has(overlay)) {
+      const prima = aperte.get(overlay);
+      aperte.delete(overlay);
+      if (prima && prima.isConnected && typeof prima.focus === 'function') prima.focus();
+    }
+  }
+
+  let scansione = 0;
+  function rendiCliccabili() {
+    cancelAnimationFrame(scansione);
+    scansione = requestAnimationFrame(() => {
+      document.querySelectorAll(CLICCABILI).forEach(el => {
+        if (el.hasAttribute('tabindex') || el.matches('button, a[href], input, select, textarea')) return;
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('role', 'button');
+        if (el.tagName === 'IMG' && !el.hasAttribute('aria-label')) {
+          el.setAttribute('aria-label', el.alt ? `Ingrandisci: ${el.alt}` : 'Ingrandisci immagine');
+        }
+        if (el.hasAttribute('data-prepara')) el.setAttribute('aria-pressed', String(el.classList.contains('prof')));
+      });
+    });
+  }
+
+  const osservatore = new MutationObserver(cambi => {
+    let nuovi = false;
+    cambi.forEach(m => {
+      if (m.type === 'attributes' && m.target.classList?.contains('modal-overlay')) controlla(m.target);
+      if (m.type === 'childList' && m.addedNodes.length) nuovi = true;
+    });
+    if (nuovi) {
+      document.querySelectorAll('.modal-overlay').forEach(controlla);
+      rendiCliccabili();
+    }
+  });
+  const avvia = () => {
+    osservatore.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    document.querySelectorAll('.modal-overlay').forEach(controlla);
+    rendiCliccabili();
+  };
+  if (document.body) avvia(); else document.addEventListener('DOMContentLoaded', avvia);
+
+  document.addEventListener('keydown', e => {
+    const aperta = [...aperte.keys()].filter(o => o.isConnected && visibile(o)).pop();
+    if (aperta && e.key === 'Escape') {
+      const chiudi = aperta.querySelector('[data-close], .modal-box__close, [data-chiudi], [id$="-close"], [id$="-cancel"]');
+      if (chiudi) chiudi.click(); else aperta.classList.add('hidden');
+      e.preventDefault();
+      return;
+    }
+    if (aperta && e.key === 'Tab') {
+      const box = aperta.querySelector('.modal-box') || aperta;
+      const el = focusabili(box);
+      if (!el.length) return;
+      const primo = el[0], ultimo = el[el.length - 1];
+      if (e.shiftKey && (document.activeElement === primo || !box.contains(document.activeElement))) { ultimo.focus(); e.preventDefault(); }
+      else if (!e.shiftKey && (document.activeElement === ultimo || !box.contains(document.activeElement))) { primo.focus(); e.preventDefault(); }
+      return;
+    }
+    // Invio / Spazio sugli elementi resi cliccabili
+    const t = e.target;
+    if (e.defaultPrevented) return;   // l'elemento gestisce già la tastiera da sé
+    if ((e.key === 'Enter' || e.key === ' ') && t instanceof HTMLElement && t.getAttribute('role') === 'button'
+        && !t.matches('button, a[href], input, select, textarea')) {
+      e.preventDefault();
+      t.click();
+    }
+  });
 })();

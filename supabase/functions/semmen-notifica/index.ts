@@ -1,11 +1,15 @@
 // ============================================================
 // Edge Function — semmen-notifica
 // ============================================================
-// Manda una email a tutti gli utenti registrati quando:
+// Manda una email e una notifica sul telefono (Web Push) quando:
 //   - viene creato un nuovo evento   → body { "evento_id": "..." }   (Pannello)
 //   - esce un nuovo capitolo D&D     → body { "capitolo_id": "..." } (dnd.html)
 //   - promemoria della prossima sessione D&D, solo ai giocatori e al
 //     Master della campagna       → body { "promemoria_campagna_id": "..." }
+//   - nel tracker dell'iniziativa tocca a un personaggio: solo push ai
+//     suoi giocatori                → body { "turno_campagna_id": "..." }
+//   - prova dalla pagina Account: solo push ai dispositivi di chi
+//     chiama                        → body { "prova_push": true }
 // La chiama il sito con il token di chi ha creato il contenuto: un
 // Editor/Admin, oppure il Master della campagna per capitoli e promemoria.
 //
@@ -15,17 +19,27 @@
 // Ogni utente sceglie dalla pagina Account cosa ricevere:
 //   profiles.notifiche_email (eventi), profiles.notifiche_dnd (cronaca D&D).
 //
+// Le notifiche push vanno ai dispositivi iscritti (tabella push_iscrizioni,
+// migrazione 018) con l'argomento attivo (eventi / dnd); i dispositivi
+// scaduti (risposta 404/410 del servizio push) vengono tolti.
+//
 // Secrets da impostare (Supabase → Edge Functions → Secrets, oppure
 // `supabase secrets set NOME=valore`):
-//   RESEND_API_KEY  chiave API di Resend
-//   MAIL_FROM       mittente verificato su Resend, es. "La Setta del Semmen <eventi@tuodominio.it>"
-//   SITE_URL        URL pubblico del sito, es. "https://semmen.vercel.app"
+//   RESEND_API_KEY     chiave API di Resend                      (email)
+//   MAIL_FROM          mittente verificato su Resend, es. "La Setta del Semmen <eventi@tuodominio.it>"
+//   SITE_URL           URL pubblico del sito, es. "https://semmen.vercel.app"
+//   VAPID_PUBLIC_KEY   chiavi VAPID (npx web-push generate-vapid-keys)  (push)
+//   VAPID_PRIVATE_KEY
+//   VAPID_SUBJECT      facoltativo, es. "mailto:tu@esempio.it" (altrimenti SITE_URL)
+// Basta una delle due parti configurate: senza Resend partono solo le
+// push, senza VAPID solo le email.
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY sono già forniti da Supabase.
 //
 // Deploy:  supabase functions deploy semmen-notifica
 // ============================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import webpush from 'npm:web-push@3.6.7';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -67,9 +81,20 @@ function estratto(md: string | null, max = 420) {
 
 const ora = (t: string | null) => (t ? String(t).slice(0, 5) : '');
 
+type Push = { titolo: string; testo: string; url: string; tag?: string; immagine?: string | null };
+
+// Ordine del tracker come lo mostra il Tavolo (js/dnd-tavolo.js)
+type Voce = { nome?: string; valore?: number | null; personaggio_id?: string | null };
+const ordinaVoci = (voci: Voce[]) => voci.slice()
+  .sort((a, b) => (Number(b.valore) || -99) - (Number(a.valore) || -99));
+
 type Contenuto = {
   tabella: 'eventi' | 'dnd_capitoli' | 'dnd_campagne';
   preferenza: 'notifiche_email' | 'notifiche_dnd';
+  argomento: 'eventi' | 'dnd';      // colonna di push_iscrizioni
+  pushTitolo: string;
+  pushTesto: string;
+  pushUrl: string;                  // pagina del sito, relativa
   subject: string;
   etichetta: string;
   titolo: string;
@@ -88,8 +113,15 @@ Deno.serve(async req => {
   const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
   const MAIL_FROM      = Deno.env.get('MAIL_FROM');
   const SITE_URL       = (Deno.env.get('SITE_URL') || '').replace(/\/$/, '');
-  if (!RESEND_API_KEY || !MAIL_FROM) {
-    return json({ error: 'Invio email non configurato (RESEND_API_KEY / MAIL_FROM mancanti)' }, 500);
+  const VAPID_PUBLIC   = Deno.env.get('VAPID_PUBLIC_KEY');
+  const VAPID_PRIVATE  = Deno.env.get('VAPID_PRIVATE_KEY');
+  const emailAttive = !!(RESEND_API_KEY && MAIL_FROM);
+  const pushAttive  = !!(VAPID_PUBLIC && VAPID_PRIVATE);
+  if (!emailAttive && !pushAttive) {
+    return json({ error: 'Notifiche non configurate (servono RESEND_API_KEY + MAIL_FROM e/o le chiavi VAPID)' }, 500);
+  }
+  if (pushAttive) {
+    webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || SITE_URL || 'mailto:noreply@example.com', VAPID_PUBLIC!, VAPID_PRIVATE!);
   }
 
   const admin = createClient(
@@ -104,14 +136,55 @@ Deno.serve(async req => {
   const { data: userData, error: userError } = await admin.auth.getUser(token);
   if (userError || !userData?.user) return json({ error: 'Non autenticato' }, 401);
 
-  let body: { evento_id?: string; capitolo_id?: string; promemoria_campagna_id?: string } = {};
+  let body: {
+    evento_id?: string; capitolo_id?: string; promemoria_campagna_id?: string;
+    turno_campagna_id?: string; prova_push?: boolean;
+  } = {};
   try { body = await req.json(); } catch { /* corpo non valido */ }
+
+  // ── Notifiche push ────────────────────────────────────────────
+  // argomento: solo i dispositivi che lo vogliono; soloUtenti: null = tutti
+  async function inviaPush(argomento: 'eventi' | 'dnd' | null, soloUtenti: string[] | null, p: Push) {
+    if (!pushAttive || (soloUtenti && !soloUtenti.length)) return 0;
+    let q = db.from('push_iscrizioni').select('endpoint, p256dh, auth');
+    if (argomento) q = q.eq(argomento, true);
+    if (soloUtenti) q = q.in('user_id', soloUtenti);
+    const { data: disp, error } = await q;
+    if (error) { console.error('[push]', error.message); return 0; }
+    const payload = JSON.stringify({
+      titolo: p.titolo, testo: p.testo.slice(0, 300), url: p.url, tag: p.tag, immagine: p.immagine || undefined,
+    });
+    let ok = 0;
+    const scaduti: string[] = [];
+    await Promise.all((disp || []).map(async d => {
+      try {
+        await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, payload, { TTL: 60 * 60 * 24 });
+        ok++;
+      } catch (err) {
+        const code = (err as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) scaduti.push(d.endpoint);
+        else console.error('[push]', code, (err as Error).message);
+      }
+    }));
+    if (scaduti.length) await db.from('push_iscrizioni').delete().in('endpoint', scaduti);
+    return ok;
+  }
+
+  // Prova dalla pagina Account: solo i dispositivi di chi chiama
+  if (body.prova_push) {
+    if (!pushAttive) return json({ error: 'Notifiche push non configurate sul server' }, 500);
+    const push = await inviaPush(null, [userData.user.id], {
+      titolo: 'La Setta del Semmen', testo: 'Le notifiche funzionano: da ora i Grandi Maestri sanno dove trovarti.',
+      url: 'account.html', tag: 'prova',
+    });
+    return json({ push });
+  }
 
   // Editor/Admin possono tutto; il Master solo per la propria campagna
   const { data: caller } = await db.from('profiles').select('role').eq('id', userData.user.id).single();
   const editor = !!caller && ['admin', 'editor'].includes(caller.role);
   if (!editor) {
-    let campagnaId: string | null = body.promemoria_campagna_id || null;
+    let campagnaId: string | null = body.promemoria_campagna_id || body.turno_campagna_id || null;
     if (!campagnaId && body.capitolo_id) {
       const { data: k } = await db.from('dnd_capitoli').select('campagna_id').eq('id', body.capitolo_id).maybeSingle();
       campagnaId = k?.campagna_id || null;
@@ -136,6 +209,25 @@ Deno.serve(async req => {
     .select(colonne)
     .maybeSingle();
 
+  // "Tocca a te": solo push, ai giocatori del personaggio di turno
+  if (body.turno_campagna_id) {
+    const { data: ini } = await db.from('dnd_iniziativa')
+      .select('attivo, round, turno, voci, dnd_campagne(titolo)').eq('campagna_id', body.turno_campagna_id).maybeSingle();
+    if (!ini?.attivo) return json({ push: 0 });
+    const ordine = ordinaVoci(Array.isArray(ini.voci) ? ini.voci : []);
+    const voce = ordine[ini.turno];
+    if (!voce?.personaggio_id) return json({ push: 0 });
+    const { data: link } = await db.from('dnd_personaggio_utenti').select('user_id').eq('personaggio_id', voce.personaggio_id);
+    const dopo = ordine[(ini.turno + 1) % ordine.length];
+    const push = await inviaPush('dnd', (link || []).map((l: { user_id: string }) => l.user_id), {
+      titolo: `⚔ Tocca a ${voce.nome || 'te'}!`,
+      testo: `${(ini as any).dnd_campagne?.titolo || 'Combattimento'} · round ${ini.round}${dopo && dopo !== voce ? ` · dopo: ${dopo.nome}` : ''}`,
+      url: `dnd.html#${body.turno_campagna_id}/tavolo`,
+      tag: `turno-${body.turno_campagna_id}`,
+    });
+    return json({ push });
+  }
+
   let c: Contenuto;
   let id: string;
   let soloUtenti: string[] | null = null;   // null = tutti gli iscritti con la preferenza attiva
@@ -157,6 +249,10 @@ Deno.serve(async req => {
     c = {
       tabella: 'eventi',
       preferenza: 'notifiche_email',
+      argomento: 'eventi',
+      pushTitolo: `📅 Nuovo evento: ${e.titolo}`,
+      pushTesto: [quando, e.luogo].filter(Boolean).join(' · '),
+      pushUrl: `dettaglio-evento.html#${e.id}`,
       subject: `Nuovo evento della Setta: ${e.titolo}`,
       etichetta: 'Calendario Sacro',
       titolo: e.titolo,
@@ -178,6 +274,10 @@ Deno.serve(async req => {
     c = {
       tabella: 'dnd_capitoli',
       preferenza: 'notifiche_dnd',
+      argomento: 'dnd',
+      pushTitolo: `📜 ${campagna}: ${k.titolo}`,
+      pushTesto: estratto(k.contenuto, 160) || 'Una nuova pagina della cronaca è stata scritta.',
+      pushUrl: `dnd.html#${k.campagna_id}/cronaca/${k.id}`,
       subject: `Nuovo capitolo di ${campagna}: ${k.titolo}`,
       etichetta: `Le Cronache · ${campagna}`,
       titolo: k.titolo,
@@ -221,6 +321,10 @@ Deno.serve(async req => {
     c = {
       tabella: 'dnd_campagne',
       preferenza: 'notifiche_dnd',
+      argomento: 'dnd',
+      pushTitolo: `🎲 Si gioca: ${s.titolo}`,
+      pushTesto: [quando, s.sessione_luogo].filter(Boolean).join(' · ') + ' — dì se ci sarai',
+      pushUrl: `dnd.html#${s.id}`,
       subject: `Si gioca: ${s.titolo}, ${quando}`,
       etichetta: `Prossima sessione · ${s.titolo}`,
       titolo: s.titolo,
@@ -232,23 +336,35 @@ Deno.serve(async req => {
       cta: 'Dì se ci sarai',
     };
   } else {
-    return json({ error: 'Serve evento_id, capitolo_id oppure promemoria_campagna_id' }, 400);
+    return json({ error: 'Serve evento_id, capitolo_id, promemoria_campagna_id, turno_campagna_id oppure prova_push' }, 400);
   }
 
-  // ── Destinatari ───────────────────────────────────────────────
+  const libera = () => db.from(c.tabella)
+    .update(c.tabella === 'dnd_campagne' ? { promemoria_inviato_per: null } : { notifica_inviata_at: null })
+    .eq('id', id);
+
+  const push = await inviaPush(c.argomento, soloUtenti, {
+    titolo: c.pushTitolo, testo: c.pushTesto, url: c.pushUrl, tag: `${c.tabella}-${id}`, immagine: c.immagine,
+  });
+
+  // ── Email ─────────────────────────────────────────────────────
+  if (!emailAttive) {
+    if (push === 0) await libera();
+    return json({ inviate: 0, push, email: 'non configurate' });
+  }
   let query = db
     .from('profiles')
     .select('email, full_name, username')
     .eq(c.preferenza, true);
   if (soloUtenti) {
-    if (!soloUtenti.length) return json({ inviate: 0 });
+    if (!soloUtenti.length) return json({ inviate: 0, push });
     query = query.in('id', soloUtenti);
   }
   const { data: utenti, error: utentiError } = await query;
   if (utentiError) return json({ error: utentiError.message }, 500);
 
   const destinatari = (utenti || []).filter(u => u.email);
-  if (destinatari.length === 0) return json({ inviate: 0 });
+  if (destinatari.length === 0) return json({ inviate: 0, push });
 
   // ── Contenuto ─────────────────────────────────────────────────
   const html = (nome: string) => `
@@ -291,13 +407,12 @@ Deno.serve(async req => {
     else errori.push(`${res.status}: ${await res.text()}`);
   }
 
-  // Se non è partito niente, si libera il contenuto così si può riprovare
-  if (inviate === 0) {
-    await db.from(c.tabella)
-      .update(c.tabella === 'dnd_campagne' ? { promemoria_inviato_per: null } : { notifica_inviata_at: null })
-      .eq('id', id);
+  // Se non è partito niente (né email né push), si libera il contenuto
+  // così si può riprovare
+  if (inviate === 0 && push === 0) {
+    await libera();
     return json({ error: `Invio non riuscito — ${errori.join(' | ')}` }, 502);
   }
 
-  return json({ inviate, totale: messaggi.length, errori });
+  return json({ inviate, totale: messaggi.length, push, errori });
 });

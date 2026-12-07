@@ -12,7 +12,7 @@
   /* --- Testo --- */
   --text-primary:  #e4e0d4;
   --text-secondary:#9a9488;
-  --text-muted:    #524e46;
+  --text-muted:    #857f74;   /* almeno 4.5:1 su tutti gli sfondi (leggibilità) */
   --text-inverse:  #0a0a0a;
 
   /* --- Accenti --- */
@@ -22,6 +22,7 @@
   --gold-glow:     rgba(201, 168, 76, 0.15);
   --crimson:       #7a1a1a;
   --crimson-bright:#b22222;
+  --error-text:    #e05a5a;   /* rosso per i testi di errore: leggibile sul nero */
   --success:       #2d6a4f;
   --success-bright:#52b788;
 

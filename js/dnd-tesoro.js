@@ -145,7 +145,7 @@ const DNDTesoro = (function () {
     const slug = (o.rarita || 'comune').replace(' ', '-');
     return `
       <article class="dnd-oggetto ${o.magico ? `dnd-oggetto--magico dnd-rarita--${slug}` : ''}">
-        ${o.immagine ? `<img class="dnd-oggetto__img" src="${escapeHtml(o.immagine)}" alt="" loading="lazy">`
+        ${o.immagine ? `<img class="dnd-oggetto__img" src="${escapeHtml(o.immagine)}" alt="${escapeHtml(o.nome)}" loading="lazy">`
                      : `<span class="dnd-oggetto__icona"><i class="fa-solid ${o.magico ? 'fa-wand-sparkles' : 'fa-box'}" aria-hidden="true"></i></span>`}
         <div class="dnd-oggetto__body">
           <h4 class="dnd-oggetto__nome">${escapeHtml(o.nome)}${o.quantita !== 1 ? ` <span class="dnd-oggetto__qta">×${o.quantita}</span>` : ''}</h4>
@@ -258,7 +258,7 @@ const DNDTesoro = (function () {
                   <img class="dnd-img-field__preview" id="oggetto-immagine-preview" alt="">
                   <div class="dnd-img-field__inputs">
                     <input type="file" id="oggetto-immagine-file" class="form-input" accept="image/*">
-                    <input type="text" id="oggetto-immagine" class="form-input" placeholder="oppure incolla un URL" style="margin-top:0.5rem;">
+                    <input type="text" id="oggetto-immagine" class="form-input" placeholder="oppure incolla un URL" aria-label="Indirizzo (URL) dell'immagine" style="margin-top:0.5rem;">
                   </div>
                 </div>
               </div>

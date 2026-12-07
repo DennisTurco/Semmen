@@ -79,7 +79,7 @@
             · ${formatData(a.created_at)}
           </p>
           <div class="attivita-card__actions">
-            <select data-cambia-stato="${a.id}">
+            <select data-cambia-stato="${a.id}" aria-label="Stato di ${escapeHtml(a.titolo || 'questa attività')}">
               ${STATI.map(x => `<option value="${x.key}" ${x.key === a.stato ? 'selected' : ''}>${x.label}</option>`).join('')}
             </select>
             <button type="button" class="btn btn--outline" data-edit="${a.id}">Modifica</button>

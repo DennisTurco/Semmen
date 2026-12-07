@@ -1,18 +1,65 @@
 {
   "rewrites": [
-    { "source": "/e/:id", "destination": "/api/anteprima?tipo=evento&id=:id" },
-    { "source": "/c/:id", "destination": "/api/anteprima?tipo=capitolo&id=:id" },
-    { "source": "/s/:id", "destination": "/api/anteprima?tipo=personaggio&id=:id" },
-    { "source": "/p/:id", "destination": "/api/anteprima?tipo=profilo&id=:id" }
+    {
+      "source": "/e/:id",
+      "destination": "/api/anteprima?tipo=evento&id=:id"
+    },
+    {
+      "source": "/c/:id",
+      "destination": "/api/anteprima?tipo=capitolo&id=:id"
+    },
+    {
+      "source": "/s/:id",
+      "destination": "/api/anteprima?tipo=personaggio&id=:id"
+    },
+    {
+      "source": "/p/:id",
+      "destination": "/api/anteprima?tipo=profilo&id=:id"
+    },
+    {
+      "source": "/calendario.ics",
+      "destination": "/api/calendario"
+    }
   ],
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.emailjs.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        }
+      ]
+    },
+    {
       "source": "/sw.js",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     },
     {
       "source": "/manifest.webmanifest",
-      "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        }
+      ]
     }
   ]
 }
