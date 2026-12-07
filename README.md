@@ -73,6 +73,13 @@ Setup una tantum (EmailJS):
    npx supabase functions deploy semmen-notifica --project-ref <ref>
    ```
 
+Dopo il primo deploy a mano, le funzioni si ripubblicano da sole: `.github/workflows/supabase-functions.yml` le pubblica a ogni push su `master` che tocca `supabase/functions/` (o a mano da Actions → "Deploy Supabase Edge Functions" → Run workflow). Serve una volta sola, su GitHub in Settings → Secrets and variables → Actions:
+
+- secret `SUPABASE_ACCESS_TOKEN`: un token personale da <https://supabase.com/dashboard/account/tokens>;
+- variabile `SUPABASE_PROJECT_REF`: il ref del progetto (quello nell'indirizzo `https://<ref>.supabase.co`).
+
+I secrets delle funzioni (EmailJS, VAPID…) restano su Supabase e il deploy automatico non li tocca.
+
 Attenzione al limite mensile del piano gratuito di EmailJS: ogni notifica consuma un'email per iscritto. Le notifiche sul telefono non hanno limiti.
 
 Finché la funzione non è pubblicata, eventi e capitoli si salvano comunque e il sito avvisa che le email non sono partite.

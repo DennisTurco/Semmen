@@ -10,3 +10,6 @@ api/_config.js
 # OS
 .DS_Store
 Thumbs.db
+
+# Creata dalla riga di comando di Supabase (progetto collegato, versione)
+supabase/.temp/

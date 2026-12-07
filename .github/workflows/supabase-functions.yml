@@ -1,0 +1,58 @@
+name: Deploy Supabase Edge Functions
+
+# Pubblica le Edge Function (supabase/functions/*) a ogni push su master
+# che le modifica, oppure a mano da Actions → "Run workflow".
+#
+# Configurazione una tantum su GitHub (Settings → Secrets and variables → Actions):
+#   - Secret   SUPABASE_ACCESS_TOKEN  token personale da
+#              https://supabase.com/dashboard/account/tokens
+#   - Variable SUPABASE_PROJECT_REF   il ref del progetto (es. dnlfgrfvbhtlwvwdptkj)
+#
+# I secrets delle funzioni (EmailJS, VAPID, SITE_URL...) restano su Supabase:
+# si impostano una volta con `npx supabase secrets set` e il deploy non li tocca.
+
+on:
+  push:
+    branches: ["master"]
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/supabase-functions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "supabase-functions"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Controllo configurazione
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
+            echo "::error::Mancano il secret SUPABASE_ACCESS_TOKEN o la variabile SUPABASE_PROJECT_REF (vedi in cima a questo file)."
+            exit 1
+          fi
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          # Stessa versione usata in locale: le opzioni del comando cambiano tra le versioni
+          version: 3.5.0
+
+      # Tutte le funzioni in supabase/functions; senza Docker il codice lo
+      # prepara direttamente Supabase (--use-api)
+      - name: Deploy
+        run: supabase functions deploy --use-api --yes --remote="$SUPABASE_PROJECT_REF"
