@@ -189,6 +189,20 @@
               <label class="form-label" for="pg-dadi-vita">Dadi Vita</label>
               <input type="text" id="pg-dadi-vita" class="form-input" placeholder="es. 5d10">
             </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-dadi-vita-rimasti">Dadi Vita rimasti</label>
+              <input type="number" id="pg-dadi-vita-rimasti" class="form-input" min="0" placeholder="auto (tutti)">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-pf-temporanei">PF temporanei</label>
+              <input type="number" id="pg-pf-temporanei" class="form-input" min="0">
+            </div>
+            <div class="form-group dnd-span-all">
+              <label class="form-checkbox">
+                <input type="checkbox" id="pg-ispirazione">
+                <span class="form-checkbox__label">Ispirazione — concessa dal Master, si spende per avere vantaggio</span>
+              </label>
+            </div>
           </div>
           <p class="form-label" style="margin-top:0.25rem;">Competenze nei tiri salvezza</p>
           <div class="dnd-checks" id="pg-ts"></div>
@@ -207,16 +221,21 @@
           </div>
           <p class="form-label">Slot incantesimo per livello</p>
           <div class="dnd-form-grid dnd-form-grid--9" id="pg-slot"></div>
-          <div class="dnd-form-grid">
-            <div class="form-group">
-              <label class="form-label" for="pg-trucchetti">Trucchetti</label>
-              <textarea id="pg-trucchetti" class="form-textarea" rows="4" placeholder="- Fiamma Sacra&#10;- Mano Magica"></textarea>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="pg-incantesimi">Incantesimi conosciuti / preparati</label>
-              <textarea id="pg-incantesimi" class="form-textarea" rows="4" placeholder="**1° livello:** Cura Ferite, Benedizione"></textarea>
-            </div>
+          <p class="form-label">Incantesimi conosciuti</p>
+          <p class="form-hint" style="margin-top:0;">Uno per riga, con il livello (trucchetto = livello 0). "Preparato" annerisce il pallino, come sulla scheda cartacea; sulla scheda si può cambiare anche con un clic.</p>
+          <div id="pg-incantesimi-lista"></div>
+          <button type="button" class="btn btn--outline btn--sm" id="pg-incantesimi-aggiungi" style="margin-bottom:1rem;"><i class="fa-solid fa-plus" aria-hidden="true"></i>Aggiungi incantesimo</button>
+          <div class="form-group">
+            <label class="form-label" for="pg-incantesimi">Note sugli incantesimi</label>
+            <textarea id="pg-incantesimi" class="form-textarea" rows="3" placeholder="Incantesimi sempre preparati del giuramento, componenti, ecc."></textarea>
           </div>
+        </fieldset>
+
+        <fieldset class="dnd-fieldset">
+          <legend>Armi e attacchi</legend>
+          <p class="form-hint" style="margin-top:0;">Come la tabella della scheda cartacea. Sulla scheda un clic sull'arma tira il colpo, un clic sui danni tira i danni.</p>
+          <div class="dnd-armi-form" id="pg-armi"></div>
+          <button type="button" class="btn btn--outline btn--sm" id="pg-armi-aggiungi" style="margin-bottom:1rem;"><i class="fa-solid fa-plus" aria-hidden="true"></i>Aggiungi arma</button>
         </fieldset>
 
         <fieldset class="dnd-fieldset">
@@ -231,11 +250,33 @@
         </fieldset>
 
         <fieldset class="dnd-fieldset">
+          <legend>Personalità</legend>
+          <div class="dnd-form-grid">
+            <div class="form-group">
+              <label class="form-label" for="pg-tratti">Tratti caratteriali</label>
+              <textarea id="pg-tratti" class="form-textarea" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-ideali">Ideali</label>
+              <textarea id="pg-ideali" class="form-textarea" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-legami">Legami</label>
+              <textarea id="pg-legami" class="form-textarea" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pg-difetti">Difetti</label>
+              <textarea id="pg-difetti" class="form-textarea" rows="3"></textarea>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="dnd-fieldset">
           <legend>Testi (markdown)</legend>
           <div class="dnd-form-grid">
             <div class="form-group">
-              <label class="form-label" for="pg-attacchi">Attacchi</label>
-              <textarea id="pg-attacchi" class="form-textarea" rows="4" placeholder="- Spadone: +5, 2d6+3 taglienti"></textarea>
+              <label class="form-label" for="pg-attacchi">Altri attacchi e incantesimi da combattimento</label>
+              <textarea id="pg-attacchi" class="form-textarea" rows="4" placeholder="**Punizione divina:** 2d8 radiosi + 1d8 per slot sopra il 1°"></textarea>
             </div>
             <div class="form-group">
               <label class="form-label" for="pg-competenze_linguaggi">Competenze e Linguaggi</label>
@@ -248,10 +289,6 @@
             <div class="form-group">
               <label class="form-label" for="pg-privilegi">Privilegi e Tratti</label>
               <textarea id="pg-privilegi" class="form-textarea" rows="4"></textarea>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="pg-personalita">Personalità (tratti, ideali, legami, difetti)</label>
-              <textarea id="pg-personalita" class="form-textarea" rows="4"></textarea>
             </div>
             <div class="form-group">
               <label class="form-label" for="pg-note">Note</label>

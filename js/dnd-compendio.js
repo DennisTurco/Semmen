@@ -212,11 +212,12 @@ const DNDCompendio = (function () {
       ${box(tipo === 'nemico' ? 'Azioni e Capacità' : 'Capacità', v.azioni)}
       ${box(tipo === 'nemico' ? 'Debolezze scoperte' : 'Segreti scoperti', v.debolezze)}
       ${DND.htmlCitatoIn(v.nome)}
-      ${ctx.canEdit ? `
+      ${ctx.canEdit || (tipo === 'nemico' && ctx.giocaCampagna) ? `
         <div class="dnd-capitolo__actions">
-          <button type="button" class="btn btn--outline" data-modifica><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica</button>
-          ${tipo === 'nemico' ? `<button type="button" class="btn btn--outline" data-abbattuto><i class="fa-solid fa-skull" aria-hidden="true"></i>+1 abbattuto</button>` : ''}
-          <button type="button" class="btn btn--ghost" data-elimina><i class="fa-solid fa-trash" aria-hidden="true"></i>Elimina</button>
+          ${ctx.canEdit ? `<button type="button" class="btn btn--outline" data-modifica><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica</button>` : ''}
+          ${tipo === 'nemico' ? `<button type="button" class="btn btn--outline" data-abbattuto="1"><i class="fa-solid fa-skull" aria-hidden="true"></i>+1 abbattuto</button>
+            ${v.sconfitti ? `<button type="button" class="btn btn--ghost" data-abbattuto="-1" title="Correggi il conteggio">−1</button>` : ''}` : ''}
+          ${ctx.canEdit ? `<button type="button" class="btn btn--ghost" data-elimina><i class="fa-solid fa-trash" aria-hidden="true"></i>Elimina</button>` : ''}
         </div>` : ''}`;
 
     const d = modal.querySelector('.dnd-dettaglio');
@@ -228,16 +229,15 @@ const DNDCompendio = (function () {
     d.querySelectorAll('.dnd-citato a, .dnd-testo a.dnd-link').forEach(a => a.addEventListener('click', () => ctx.chiudiModal(modal)));
     d.querySelector('[data-modifica]')?.addEventListener('click', () => { ctx.chiudiModal(modal); apriModifica(v); });
     d.querySelector('[data-elimina]')?.addEventListener('click', () => elimina(v));
-    d.querySelector('[data-abbattuto]')?.addEventListener('click', async () => {
-      const { data, error } = await db().from('dnd_compendio')
-        .update({ sconfitti: (v.sconfitti || 0) + 1, updated_at: new Date().toISOString() })
-        .eq('id', v.id).select().single();
+    // Il conteggio lo aggiorna il database: due clic contemporanei contano entrambi
+    d.querySelectorAll('[data-abbattuto]').forEach(btn => btn.addEventListener('click', async () => {
+      const { data, error } = await db().rpc('dnd_compendio_abbattuto', { p_id: v.id, p_delta: Number(btn.dataset.abbattuto) });
       if (error) { showToast(error.message, 'error'); return; }
-      Object.assign(v, data);
+      v.sconfitti = data;
       showToast(`${v.nome}: ${v.sconfitti} abbattuti.`);
       apriDettaglio(v);
       griglia();
-    });
+    }));
     ctx.apriModal(modal);
   }
 
@@ -245,6 +245,7 @@ const DNDCompendio = (function () {
     if (!confirm(`Eliminare "${v.nome}"? L'azione è irreversibile.`)) return;
     const { error } = await db().from('dnd_compendio').delete().eq('id', v.id);
     if (error) { showToast(error.message, 'error'); return; }
+    DND.rimuoviImmagini([v.immagine, ...DND.immaginiNelTesto(v.descrizione)]);
     ctx.chiudiModal(document.getElementById('voce-dettaglio'));
     voci = voci.filter(x => x !== v);
     showToast(`"${v.nome}" eliminato.`);

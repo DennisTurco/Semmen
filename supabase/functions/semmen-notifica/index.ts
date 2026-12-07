@@ -4,8 +4,10 @@
 // Manda una email a tutti gli utenti registrati quando:
 //   - viene creato un nuovo evento   → body { "evento_id": "..." }   (Pannello)
 //   - esce un nuovo capitolo D&D     → body { "capitolo_id": "..." } (dnd.html)
-// La chiama il sito subito dopo il salvataggio, con il token
-// dell'Editor/Admin che ha creato il contenuto.
+//   - promemoria della prossima sessione D&D, solo ai giocatori e al
+//     Master della campagna       → body { "promemoria_campagna_id": "..." }
+// La chiama il sito con il token di chi ha creato il contenuto: un
+// Editor/Admin, oppure il Master della campagna per capitoli e promemoria.
 //
 // Le email partono una per destinatario (nessuno vede gli indirizzi
 // degli altri) tramite Resend (https://resend.com). Ogni contenuto
@@ -66,7 +68,7 @@ function estratto(md: string | null, max = 420) {
 const ora = (t: string | null) => (t ? String(t).slice(0, 5) : '');
 
 type Contenuto = {
-  tabella: 'eventi' | 'dnd_capitoli';
+  tabella: 'eventi' | 'dnd_capitoli' | 'dnd_campagne';
   preferenza: 'notifiche_email' | 'notifiche_dnd';
   subject: string;
   etichetta: string;
@@ -102,13 +104,23 @@ Deno.serve(async req => {
   const { data: userData, error: userError } = await admin.auth.getUser(token);
   if (userError || !userData?.user) return json({ error: 'Non autenticato' }, 401);
 
-  const { data: caller } = await db.from('profiles').select('role').eq('id', userData.user.id).single();
-  if (!caller || !['admin', 'editor'].includes(caller.role)) {
-    return json({ error: 'Permesso negato' }, 403);
-  }
-
-  let body: { evento_id?: string; capitolo_id?: string } = {};
+  let body: { evento_id?: string; capitolo_id?: string; promemoria_campagna_id?: string } = {};
   try { body = await req.json(); } catch { /* corpo non valido */ }
+
+  // Editor/Admin possono tutto; il Master solo per la propria campagna
+  const { data: caller } = await db.from('profiles').select('role').eq('id', userData.user.id).single();
+  const editor = !!caller && ['admin', 'editor'].includes(caller.role);
+  if (!editor) {
+    let campagnaId: string | null = body.promemoria_campagna_id || null;
+    if (!campagnaId && body.capitolo_id) {
+      const { data: k } = await db.from('dnd_capitoli').select('campagna_id').eq('id', body.capitolo_id).maybeSingle();
+      campagnaId = k?.campagna_id || null;
+    }
+    const { data: camp } = campagnaId
+      ? await db.from('dnd_campagne').select('master_id').eq('id', campagnaId).maybeSingle()
+      : { data: null };
+    if (!camp || camp.master_id !== userData.user.id) return json({ error: 'Permesso negato' }, 403);
+  }
 
   const assoluta = (url: string | null) => !url ? null
     : /^https?:\/\//.test(url) ? url
@@ -126,6 +138,7 @@ Deno.serve(async req => {
 
   let c: Contenuto;
   let id: string;
+  let soloUtenti: string[] | null = null;   // null = tutti gli iscritti con la preferenza attiva
 
   if (body.evento_id) {
     id = body.evento_id;
@@ -178,15 +191,60 @@ Deno.serve(async req => {
       link: SITE_URL ? `${SITE_URL}/c/${k.id}` : '',
       cta: 'Leggi il capitolo',
     };
+  } else if (body.promemoria_campagna_id) {
+    id = body.promemoria_campagna_id;
+    // Un promemoria per data di sessione: la prenotazione riesce solo se
+    // per questa data non è ancora partito (e se la sessione è nel futuro)
+    const { data: cur } = await db.from('dnd_campagne').select('prossima_sessione').eq('id', id).maybeSingle();
+    if (!cur?.prossima_sessione || new Date(cur.prossima_sessione) <= new Date()) {
+      return json({ error: 'Nessuna sessione futura in programma' }, 409);
+    }
+    const { data: s, error } = await db.from('dnd_campagne')
+      .update({ promemoria_inviato_per: cur.prossima_sessione })
+      .eq('id', id)
+      .eq('prossima_sessione', cur.prossima_sessione)
+      .or(`promemoria_inviato_per.is.null,promemoria_inviato_per.neq."${cur.prossima_sessione}"`)
+      .select('id, titolo, immagine, master_id, prossima_sessione, sessione_luogo, sessione_note')
+      .maybeSingle();
+    if (error) return json({ error: error.message }, 500);
+    if (!s) return json({ error: 'Promemoria già inviato per questa sessione' }, 409);
+
+    // Destinatari: i giocatori collegati alle schede della campagna e il Master
+    const { data: link } = await db.from('dnd_personaggio_utenti')
+      .select('user_id, dnd_personaggi!inner(campagna_id)').eq('dnd_personaggi.campagna_id', id);
+    soloUtenti = [...new Set([...(link || []).map((l: { user_id: string }) => l.user_id), s.master_id].filter(Boolean))];
+
+    const d = new Date(s.prossima_sessione);
+    const quando = d.toLocaleString('it-IT', {
+      weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome',
+    });
+    c = {
+      tabella: 'dnd_campagne',
+      preferenza: 'notifiche_dnd',
+      subject: `Si gioca: ${s.titolo}, ${quando}`,
+      etichetta: `Prossima sessione · ${s.titolo}`,
+      titolo: s.titolo,
+      intro: 'i dadi ti aspettano: ecco la prossima sessione.',
+      righe: [`📅 ${quando}`, s.sessione_luogo ? `📍 ${s.sessione_luogo}` : ''].filter(Boolean),
+      testo: s.sessione_note || '',
+      immagine: assoluta(s.immagine),
+      link: SITE_URL ? `${SITE_URL}/dnd.html#${s.id}` : '',
+      cta: 'Dì se ci sarai',
+    };
   } else {
-    return json({ error: 'Serve evento_id oppure capitolo_id' }, 400);
+    return json({ error: 'Serve evento_id, capitolo_id oppure promemoria_campagna_id' }, 400);
   }
 
   // ── Destinatari ───────────────────────────────────────────────
-  const { data: utenti, error: utentiError } = await db
+  let query = db
     .from('profiles')
     .select('email, full_name, username')
     .eq(c.preferenza, true);
+  if (soloUtenti) {
+    if (!soloUtenti.length) return json({ inviate: 0 });
+    query = query.in('id', soloUtenti);
+  }
+  const { data: utenti, error: utentiError } = await query;
   if (utentiError) return json({ error: utentiError.message }, 500);
 
   const destinatari = (utenti || []).filter(u => u.email);
@@ -235,7 +293,9 @@ Deno.serve(async req => {
 
   // Se non è partito niente, si libera il contenuto così si può riprovare
   if (inviate === 0) {
-    await db.from(c.tabella).update({ notifica_inviata_at: null }).eq('id', id);
+    await db.from(c.tabella)
+      .update(c.tabella === 'dnd_campagne' ? { promemoria_inviato_per: null } : { notifica_inviata_at: null })
+      .eq('id', id);
     return json({ error: `Invio non riuscito — ${errori.join(' | ')}` }, 502);
   }
 

@@ -62,14 +62,19 @@ const DND = (function () {
   let indice = [];
   const norm = s => String(s || '').trim().toLowerCase();
 
-  async function caricaIndice(campagnaId) {
+  // capitoliGiaCaricati: se la pagina li ha già scaricati, non si richiedono di nuovo
+  async function caricaIndice(campagnaId, capitoliGiaCaricati = null) {
     const sb = SemmenAuth.db();
     const base = `dnd.html#${campagnaId}`;
-    const ok = r => (r && !r.error ? r.data || [] : []);
+    const ok = r => {
+      if (r?.error) console.error('[D&D] indice dei collegamenti:', r.error);
+      return r && !r.error ? r.data || [] : [];
+    };
     const [pg, comp, cap, mappe, tempo] = await Promise.all([
       sb.from('dnd_personaggi').select('id, nome').eq('campagna_id', campagnaId),
       sb.from('dnd_compendio').select('id, nome, tipo').eq('campagna_id', campagnaId),
-      sb.from('dnd_capitoli').select('id, titolo, sessione, contenuto').eq('campagna_id', campagnaId),
+      capitoliGiaCaricati ? { data: capitoliGiaCaricati }
+        : sb.from('dnd_capitoli').select('id, titolo, sessione, contenuto').eq('campagna_id', campagnaId),
       sb.from('dnd_mappe').select('id, dnd_mappa_punti(id, titolo)').eq('campagna_id', campagnaId),
       sb.from('dnd_cronologia').select('id, titolo').eq('campagna_id', campagnaId),
     ]);
@@ -86,11 +91,22 @@ const DND = (function () {
 
   const trova = nome => indice.find(x => norm(x.nome) === norm(nome));
 
-  // Capitoli che citano un nome: con [[Nome]] oppure semplicemente per esteso
-  function citatoIn(nome, escludiId) {
+  // Il testo cita il nome come parola intera ("Ash" non trova "Ashley"),
+  // con [[Nome]] oppure semplicemente per esteso
+  const reCache = new Map();
+  function citaNome(testo, nome) {
     const n = norm(nome);
-    if (n.length < 3) return [];
-    return indice.filter(x => x.tipo === 'capitolo' && x.id !== escludiId && norm(x.testo).includes(n));
+    if (n.length < 3 || !testo) return false;
+    if (!reCache.has(n)) {
+      const esc = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      reCache.set(n, new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'iu'));
+    }
+    return reCache.get(n).test(testo);
+  }
+
+  // Capitoli che citano un nome
+  function citatoIn(nome, escludiId) {
+    return indice.filter(x => x.tipo === 'capitolo' && x.id !== escludiId && citaNome(x.testo, nome));
   }
 
   function htmlCitatoIn(nome, escludiId) {
@@ -166,6 +182,20 @@ const DND = (function () {
     return { url: storage.getPublicUrl(path).data.publicUrl };
   }
 
+  // Immagini caricate nel bucket dnd-immagini che non servono più (contenuto
+  // eliminato o immagine sostituita): si tolgono dallo Storage. Pulizia
+  // "a perdere": se non riesce (permessi, rete) il contenuto resta comunque salvato.
+  const MARCA_BUCKET = '/storage/v1/object/public/dnd-immagini/';
+  async function rimuoviImmagini(urls) {
+    const percorsi = [...new Set((urls || []).filter(u => typeof u === 'string' && u.includes(MARCA_BUCKET))
+      .map(u => decodeURIComponent(u.split(MARCA_BUCKET)[1].split(/[?#]/)[0])))];
+    if (!percorsi.length || !SemmenAuth.client) return;
+    const { error } = await SemmenAuth.client.storage.from('dnd-immagini').remove(percorsi);
+    if (error) console.warn('[D&D] immagini non rimosse dallo Storage:', error.message);
+  }
+  // URL delle immagini scritte nel markdown: ![didascalia](url "posizione")
+  const immaginiNelTesto = testo => [...String(testo || '').matchAll(/!\[[^\]]*\]\(\s*([^)\s]+)/g)].map(m => m[1]);
+
   // id → nome mostrato, per giocatori e Master (funzione pubblica, solo nomi)
   let nomiCache = null;
   async function nomiUtenti() {
@@ -192,13 +222,94 @@ const DND = (function () {
     return isNaN(d) ? iso : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  /* ── Tiro di dado: d20 + modificatore, risultato in un toast ──── */
-  function tira(label, modificatore) {
+  /* ── Condizioni (regole 5e) ──────────────────────────────── */
+  const CONDIZIONI = [
+    { key: 'accecato',     label: 'Accecato',     icon: 'fa-eye-slash' },
+    { key: 'affascinato',  label: 'Affascinato',  icon: 'fa-heart' },
+    { key: 'afferrato',    label: 'Afferrato',    icon: 'fa-hand-back-fist' },
+    { key: 'assordato',    label: 'Assordato',    icon: 'fa-ear-deaf' },
+    { key: 'avvelenato',   label: 'Avvelenato',   icon: 'fa-skull-crossbones' },
+    { key: 'incapacitato', label: 'Incapacitato', icon: 'fa-ban' },
+    { key: 'invisibile',   label: 'Invisibile',   icon: 'fa-ghost' },
+    { key: 'paralizzato',  label: 'Paralizzato',  icon: 'fa-bolt' },
+    { key: 'pietrificato', label: 'Pietrificato', icon: 'fa-gem' },
+    { key: 'privo_di_sensi', label: 'Privo di sensi', icon: 'fa-bed' },
+    { key: 'prono',        label: 'Prono',        icon: 'fa-person-falling' },
+    { key: 'spaventato',   label: 'Spaventato',   icon: 'fa-face-flushed' },
+    { key: 'stordito',     label: 'Stordito',     icon: 'fa-dizzy' },
+    { key: 'trattenuto',   label: 'Trattenuto',   icon: 'fa-link' },
+    { key: 'concentrazione', label: 'Concentrazione', icon: 'fa-brain' },
+  ];
+
+  // Etichette delle condizioni attive (anche l'indebolimento); compatto = solo icone
+  function htmlCondizioni(pg, compatto = false) {
+    const attive = CONDIZIONI.filter(c => (pg.condizioni || []).includes(c.key));
+    const indeb = Number(pg.indebolimento) || 0;
+    if (!attive.length && !indeb) return '';
+    return `<div class="dnd-condizioni ${compatto ? 'dnd-condizioni--compatte' : ''}">
+      ${attive.map(c => `<span class="dnd-condizione" title="${c.label}"><i class="fa-solid ${c.icon}" aria-hidden="true"></i>${compatto ? `<span class="sr-only">${c.label}</span>` : c.label}</span>`).join('')}
+      ${indeb ? `<span class="dnd-condizione dnd-condizione--indeb" title="Indebolimento ${indeb}"><i class="fa-solid fa-battery-quarter" aria-hidden="true"></i>${compatto ? indeb : `Indebolimento ${indeb}`}</span>` : ''}
+    </div>`;
+  }
+
+  /* ── Tiri di dado ───────────────────────────────────────────
+     Il risultato compare in un toast e, se la pagina ha impostato il
+     contesto (campagna e personaggio), finisce nello storico dei tiri
+     della campagna (tabella dnd_tiri, visibile al Tavolo). */
+  let contestoTiri = null;    // { campagna_id, personaggio_id?, chi }
+  const impostaContestoTiri = c => { contestoTiri = c; };
+
+  async function registraTiro({ etichetta, dettaglio, totale, esito = null, segreto = false }) {
+    if (!contestoTiri?.campagna_id || !SemmenAuth.configured) return;
+    const { error } = await SemmenAuth.db().from('dnd_tiri').insert({
+      campagna_id: contestoTiri.campagna_id,
+      personaggio_id: contestoTiri.personaggio_id || null,
+      chi: contestoTiri.chi || null,
+      etichetta, dettaglio, totale, esito, segreto,
+    });
+    // Chi non gioca nella campagna non scrive nello storico: il tiro resta solo nel toast
+    if (error) { if (error.code !== '42501') console.warn('[D&D] tiro non registrato:', error.message); return; }
+    document.dispatchEvent(new CustomEvent('dnd:tiro'));
+  }
+
+  function tira(label, modificatore, opzioni = {}) {
     const d20 = 1 + Math.floor(Math.random() * 20);
     const tot = d20 + modificatore;
-    const tag = d20 === 20 ? ' — CRITICO!' : d20 === 1 ? ' — Fallimento critico' : '';
+    const esito = d20 === 20 ? 'critico' : d20 === 1 ? 'fallimento' : null;
+    const tag = esito === 'critico' ? ' — CRITICO!' : esito ? ' — Fallimento critico' : '';
     showToast(`🎲 ${label}: ${d20} ${fmtMod(modificatore)} = ${tot}${tag}`, d20 === 1 ? 'error' : 'info');
+    registraTiro({ etichetta: label, dettaglio: `[${d20}] ${fmtMod(modificatore)}`, totale: tot, esito, segreto: !!opzioni.segreto });
     return { d20, tot };
+  }
+
+  // Formula libera: "1d8+3 taglienti", "2d6", "d20-1", "4d6"
+  function tiraFormula(label, formula, opzioni = {}) {
+    const termini = String(formula || '').replace(/\s+/g, '').match(/[+-]?(\d*d\d+|\d+)/gi);
+    if (!termini) { showToast(`Nessun dado in "${formula}".`, 'error'); return null; }
+    let tot = 0;
+    const parti = [];
+    let d20 = null;
+    termini.forEach(t => {
+      const segno = t[0] === '-' ? -1 : 1;
+      const x = t.replace(/^[+-]/, '');
+      const dado = x.match(/^(\d*)d(\d+)$/i);
+      const pre = segno < 0 ? '−' : (parti.length ? '+' : '');
+      if (dado) {
+        const facce = Math.max(1, Number(dado[2]) || 1);
+        const r = Array.from({ length: Math.min(Number(dado[1]) || 1, 100) }, () => 1 + Math.floor(Math.random() * facce));
+        if (facce === 20 && r.length === 1 && d20 === null) d20 = r[0];
+        tot += segno * r.reduce((a, b) => a + b, 0);
+        parti.push(`${pre}[${r.join('+')}]`);
+      } else {
+        tot += segno * Number(x);
+        parti.push(`${pre}${x}`);
+      }
+    });
+    const totale = opzioni.minimoZero ? Math.max(0, tot) : tot;
+    const esito = d20 === 20 ? 'critico' : d20 === 1 ? 'fallimento' : null;
+    showToast(`🎲 ${label}: ${parti.join(' ')} = ${totale}`, esito === 'fallimento' ? 'error' : 'info');
+    registraTiro({ etichetta: label, dettaglio: parti.join(' '), totale, esito, segreto: !!opzioni.segreto });
+    return { totale, parti };
   }
 
   /* ── Lightbox per le immagini della cronaca ─────────────────── */
@@ -222,7 +333,8 @@ const DND = (function () {
 
   return {
     CARATTERISTICHE, ABILITA, STATI, mod, fmtMod, bonusCompetenza, md, upload,
-    nomiUtenti, resetNomi, directory, isEditor, formatData, tira, apriLightbox,
-    caricaIndice, citatoIn, htmlCitatoIn, vociIndice, TIPI_LINK,
+    nomiUtenti, resetNomi, directory, isEditor, formatData, tira, tiraFormula, apriLightbox,
+    caricaIndice, citatoIn, citaNome, htmlCitatoIn, vociIndice, TIPI_LINK,
+    rimuoviImmagini, immaginiNelTesto, CONDIZIONI, htmlCondizioni, impostaContestoTiri,
   };
 })();

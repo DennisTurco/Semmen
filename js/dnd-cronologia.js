@@ -88,12 +88,9 @@ const DNDCronologia = (function () {
     const j = i + dir;
     if (j < 0 || j >= voci.length) return;
     [voci[i], voci[j]] = [voci[j], voci[i]];
-    const righe = voci.map((v, k) => ({ id: v.id, ordine: (k + 1) * 10 }));
-    const cambiate = righe.filter((r, k) => voci[k].ordine !== r.ordine);
-    for (const r of cambiate) {
-      const { error } = await db().from('dnd_cronologia').update({ ordine: r.ordine }).eq('id', r.id);
-      if (error) { showToast(error.message, 'error'); return render(root, ctx); }
-    }
+    // Un'unica chiamata rinumera tutta la linea del tempo (o niente, se fallisce)
+    const { error } = await db().rpc('dnd_cronologia_riordina', { p_campagna_id: ctx.campagna.id, p_ids: voci.map(v => v.id) });
+    if (error) { showToast(error.message, 'error'); return render(root, ctx); }
     voci.forEach((v, k) => { v.ordine = (k + 1) * 10; });
     disegna();
   }
@@ -221,6 +218,7 @@ const DNDCronologia = (function () {
       if (!editing || !confirm(`Eliminare "${editing.titolo}" dalla cronologia?`)) return;
       const { error } = await db().from('dnd_cronologia').delete().eq('id', editing.id);
       if (error) { showToast(error.message, 'error'); return; }
+      DND.rimuoviImmagini([editing.immagine, ...DND.immaginiNelTesto(editing.descrizione)]);
       voci = voci.filter(v => v !== editing);
       ctx.chiudiModal(o);
       showToast('Avvenimento eliminato.');

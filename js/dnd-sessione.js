@@ -2,9 +2,11 @@
  * dnd-sessione.js — riquadro "Prossima sessione" sotto la copertina della
  * campagna: data, luogo, conto alla rovescia, presenze (Ci sono / Forse /
  * Non ci sono), link a Google Calendar e condivisione su WhatsApp.
- * Editor/Admin fissano o spostano la data.
- * Dati: dnd_campagne.prossima_sessione/sessione_luogo/sessione_note e
- * semmen.dnd_presenze (migrazione 015).
+ * Il Master (o Editor/Admin) fissa o sposta la data e può mandare un
+ * promemoria email ai giocatori. Sotto, lo storico delle sessioni giocate
+ * con chi c'era e il capitolo della cronaca di quel giorno.
+ * Dati: dnd_campagne.prossima_sessione/sessione_luogo/sessione_note,
+ * semmen.dnd_presenze (migrazione 015), semmen.dnd_sessioni (017).
  */
 
 const DNDSessione = (function () {
@@ -15,7 +17,9 @@ const DNDSessione = (function () {
     no:    { label: 'Non ci sono', icon: 'fa-circle-xmark' },
   };
 
-  let ctx, root, presenze = [];
+  const DOPO_FINE = 6 * 3600e3;    // una sessione resta "in corso" fino a 6 ore dopo l'inizio
+
+  let ctx, root, presenze = [], passate = [];
 
   async function render(container, context) {
     ctx = context;
@@ -23,12 +27,54 @@ const DNDSessione = (function () {
     assicuraModale();
     const c = ctx.campagna;
     presenze = [];
-    if (c.prossima_sessione) {
-      const { data } = await db().from('dnd_presenze').select('user_id, risposta')
-        .eq('campagna_id', c.id).eq('sessione', c.prossima_sessione);
-      presenze = data || [];
+    passate = [];
+    const limite = new Date(Date.now() - DOPO_FINE).toISOString();
+    const [pres, storico] = await Promise.all([
+      c.prossima_sessione
+        ? db().from('dnd_presenze').select('user_id, risposta').eq('campagna_id', c.id).eq('sessione', c.prossima_sessione)
+        : { data: [] },
+      db().from('dnd_sessioni').select('data, luogo').eq('campagna_id', c.id).lt('data', limite)
+        .order('data', { ascending: false }).limit(12),
+    ]);
+    if (pres.error) showToast(`Presenze non caricate: ${pres.error.message}`, 'error');
+    presenze = pres.data || [];
+    // Lo storico arriva con la migrazione 017: senza, il riquadro funziona come prima
+    if (!storico.error && storico.data?.length) {
+      const { data: c2, error } = await db().from('dnd_presenze').select('sessione, user_id')
+        .eq('campagna_id', c.id).eq('risposta', 'si').in('sessione', storico.data.map(s => s.data));
+      if (error) console.warn('[Sessione] presenze passate:', error.message);
+      passate = storico.data.map(s => ({
+        ...s,
+        presenti: (c2 || []).filter(p => new Date(p.sessione).getTime() === new Date(s.data).getTime()).map(p => p.user_id),
+      }));
     }
     disegna();
+  }
+
+  // Capitolo della cronaca giocato quel giorno (stessa data di gioco)
+  const giorno = iso => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const capitoloDi = iso => (ctx.capitoli || []).find(k => k.data_gioco === giorno(iso));
+
+  function htmlStorico() {
+    if (!passate.length) return '';
+    const nome = id => (id === ctx.profile?.id ? 'Tu' : ctx.nomi[id] || 'Membro');
+    return `
+      <details class="dnd-storico dnd-storico--sessioni">
+        <summary><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>Sessioni giocate (${passate.length})</summary>
+        <ul class="dnd-storico__lista">
+          ${passate.map(s => {
+            const cap = capitoloDi(s.data);
+            return `<li>
+              <span class="dnd-storico__testo">${escapeHtml(new Date(s.data).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }))}
+                ${cap ? ` · <a href="#${ctx.campagna.id}/cronaca/${cap.id}"><i class="fa-solid fa-scroll" aria-hidden="true"></i> ${escapeHtml(cap.titolo)}</a>` : ''}</span>
+              <span class="dnd-storico__chi">${s.presenti.length ? `Presenti: ${s.presenti.map(nome).map(escapeHtml).join(', ')}` : 'Presenze non segnate'}${s.luogo ? ` · ${escapeHtml(s.luogo)}` : ''}</span>
+            </li>`;
+          }).join('')}
+        </ul>
+      </details>`;
   }
 
   // "mercoledì 9 dicembre · 21:00"
@@ -39,7 +85,7 @@ const DNDSessione = (function () {
 
   function contoAllaRovescia(iso) {
     const ms = new Date(iso) - new Date();
-    if (ms < -6 * 3600e3) return null;               // finita da un pezzo
+    if (ms < -DOPO_FINE) return null;                // finita da un pezzo
     if (ms <= 0) return 'Si gioca adesso!';
     const ore = Math.round(ms / 3600e3);
     if (ore < 24) return `Tra ${ore} ${ore === 1 ? 'ora' : 'ore'}`;
@@ -67,17 +113,20 @@ const DNDSessione = (function () {
     const rovescia = c.prossima_sessione ? contoAllaRovescia(c.prossima_sessione) : null;
 
     if (!rovescia) {
-      root.innerHTML = ctx.canEdit && !c.conclusa ? `
+      root.innerHTML = (ctx.canEdit && !c.conclusa ? `
         <div class="dnd-sessione dnd-sessione--vuota">
           <span><i class="fa-regular fa-calendar" aria-hidden="true"></i> Nessuna sessione in programma.</span>
           <button type="button" class="btn btn--outline" data-fissa><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>Fissa la prossima sessione</button>
-        </div>` : '';
+        </div>` : '') + htmlStorico();
       root.querySelector('[data-fissa]')?.addEventListener('click', apriModale);
       return;
     }
 
     const mia = io && presenze.find(p => p.user_id === io.id)?.risposta;
-    const puoRispondere = io && io.role !== 'utente';
+    // Rispondono i Compagni e chi gioca nella campagna (anche se è ancora "utente")
+    const puoRispondere = io && (io.role !== 'utente' || ctx.giocaCampagna);
+    const futura = new Date(c.prossima_sessione) > new Date();
+    const promemoriaInviato = c.promemoria_inviato_per && new Date(c.promemoria_inviato_per).getTime() === new Date(c.prossima_sessione).getTime();
     const gruppi = Object.keys(RISPOSTE).map(k => ({ k, chi: presenze.filter(p => p.risposta === k) }));
     const nome = id => id === io?.id ? 'Tu' : (ctx.nomi[id] || 'Membro');
 
@@ -92,6 +141,8 @@ const DNDSessione = (function () {
             <a class="btn btn--ghost" href="${escapeHtml(calendario(c))}" target="_blank" rel="noopener"><i class="fa-regular fa-calendar-plus" aria-hidden="true"></i>Calendar</a>
             <button type="button" class="btn btn--ghost" data-condividi><i class="fa-brands fa-whatsapp" aria-hidden="true"></i>Condividi</button>
             ${ctx.canEdit ? `<button type="button" class="btn btn--ghost" data-fissa><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica</button>` : ''}
+            ${ctx.canEdit && futura ? `<button type="button" class="btn btn--ghost" data-promemoria ${promemoriaInviato ? 'disabled title="Promemoria già inviato per questa data"' : 'title="Email ai giocatori della campagna"'}>
+              <i class="fa-solid fa-envelope" aria-hidden="true"></i>${promemoriaInviato ? 'Promemoria inviato' : 'Promemoria email'}</button>` : ''}
           </div>
         </div>
         <div class="dnd-sessione__presenze">
@@ -111,14 +162,36 @@ const DNDSessione = (function () {
               </li>`).join('')}
           </ul>
         </div>
-      </div>`;
+      </div>
+      ${htmlStorico()}`;
 
     root.querySelector('[data-fissa]')?.addEventListener('click', apriModale);
+    root.querySelector('[data-promemoria]')?.addEventListener('click', inviaPromemoria);
     root.querySelector('[data-condividi]').addEventListener('click', () => condividiWhatsApp(
       `🎲 Prossima sessione di ${c.titolo}: ${quando(c.prossima_sessione)}` +
       (c.sessione_luogo ? ` · ${c.sessione_luogo}` : '') +
       `\nDite se ci siete: ${urlSito(`dnd.html#${c.id}`)}`));
     root.querySelectorAll('[data-risposta]').forEach(b => b.addEventListener('click', () => rispondi(b.dataset.risposta)));
+  }
+
+  // Email ai giocatori della campagna (Edge Function semmen-notifica), una per data
+  async function inviaPromemoria(e) {
+    const c = ctx.campagna;
+    const btn = e.currentTarget;
+    if (!confirm(`Mandare un'email di promemoria ai giocatori di ${c.titolo}?`)) return;
+    btn.disabled = true;
+    showToast('Invio del promemoria in corso...', 'info');
+    const { data, error } = await SemmenAuth.client.functions.invoke('semmen-notifica', { body: { promemoria_campagna_id: c.id } });
+    if (error) {
+      let msg = error.message;
+      try { msg = (await error.context.json()).error || msg; } catch (_) { /* risposta non JSON */ }
+      showToast(`Promemoria non inviato: ${msg}`, 'error');
+      btn.disabled = false;
+      return;
+    }
+    c.promemoria_inviato_per = c.prossima_sessione;
+    showToast(`Promemoria inviato a ${data.inviate} giocatori.`);
+    disegna();
   }
 
   async function rispondi(risposta) {

@@ -87,6 +87,10 @@ const DNDMappa = (function () {
         db().from('dnd_mappa_punti').select('*').eq('mappa_id', m.id).order('created_at'),
         db().from('dnd_mappa_percorsi').select('*').eq('mappa_id', m.id).order('created_at'),
       ]);
+      if (p.error || c.error) {
+        console.error('[Mappa]', p.error || c.error);
+        showToast(`Luoghi o percorsi non caricati: ${(p.error || c.error).message}`, 'error');
+      }
       punti = p.data || [];
       // Un percorso verso un luogo nascosto (non caricato) non va mostrato
       percorsi = (c.data || []).filter(x => punto(x.da_id) && punto(x.a_id));
@@ -746,6 +750,8 @@ const DNDMappa = (function () {
       if (!mEdit || !confirm(`Eliminare la mappa "${mEdit.titolo}" con tutti i suoi luoghi e percorsi?`)) return;
       const { error } = await db().from('dnd_mappe').delete().eq('id', mEdit.id);
       if (error) { showToast(error.message, 'error'); return; }
+      // Sfondo della mappa e immagini dei suoi luoghi (se è la mappa aperta, i luoghi sono già caricati)
+      DND.rimuoviImmagini([mEdit.immagine, ...(mappa?.id === mEdit.id ? punti.map(x => x.immagine) : [])]);
       ctx.chiudiModal($('mappa-modal'));
       showToast('Mappa eliminata.');
       mappa = null;
@@ -804,6 +810,7 @@ const DNDMappa = (function () {
       if (!pEdit?.id || !confirm(`Eliminare "${pEdit.titolo}"? Spariranno anche i percorsi che lo collegano.`)) return;
       const { error } = await db().from('dnd_mappa_punti').delete().eq('id', pEdit.id);
       if (error) { showToast(error.message, 'error'); return; }
+      DND.rimuoviImmagini([pEdit.immagine]);
       ctx.chiudiModal($('punto-modal'));
       punti = punti.filter(x => x.id !== pEdit.id);
       percorsi = percorsi.filter(c => c.da_id !== pEdit.id && c.a_id !== pEdit.id);

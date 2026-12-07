@@ -14,7 +14,8 @@
   const btnModCamp  = document.getElementById('dnd-modifica-campagna');
 
   let profile    = null;
-  let canEdit    = false;
+  let isEditor   = false;    // Editor/Admin del sito: crea ed elimina campagne
+  let canEdit    = false;    // gestisce la campagna corrente: Editor/Admin o il suo Master
   let campagne   = [];
   let corrente   = null;     // campagna selezionata
   let personaggi = [];
@@ -25,6 +26,7 @@
 
   const SEZIONI = [
     { key: 'compagnia', label: 'Compagnia', icon: 'fa-shield-halved' },
+    { key: 'tavolo',    label: 'Tavolo',    icon: 'fa-dice' },
     { key: 'cronaca',   label: 'Cronaca',   icon: 'fa-scroll' },
     { key: 'cronologia', label: 'Cronologia', icon: 'fa-timeline' },
     { key: 'mappa',     label: 'Mappa',     icon: 'fa-map' },
@@ -48,11 +50,7 @@
     }
 
     profile = await SemmenAuth.getProfile();
-    canEdit = DND.isEditor(profile);
-    if (canEdit) {
-      toolbarEl.classList.remove('dnd-hidden');
-      directory = await DND.directory();
-    }
+    isEditor = DND.isEditor(profile);
 
     const { data, error } = await db().from('dnd_campagne').select('*')
       .order('ordine').order('created_at');
@@ -63,6 +61,13 @@
       return;
     }
     campagne = data || [];
+    // Editor e Master vedono la barra degli strumenti; solo gli Editor creano campagne
+    const masterDiQualcosa = !!profile && campagne.some(c => c.master_id === profile.id);
+    if (isEditor || masterDiQualcosa) {
+      toolbarEl.classList.remove('dnd-hidden');
+      document.getElementById('dnd-nuova-campagna').classList.toggle('dnd-hidden', !isEditor);
+      directory = await DND.directory();
+    }
     nomi = await DND.nomiUtenti();
 
     const h = leggiHash();
@@ -86,30 +91,40 @@
     tabsEl.querySelectorAll('button').forEach(b => {
       b.addEventListener('click', () => seleziona(campagne.find(c => c.id === b.dataset.id)));
     });
-    btnModCamp.classList.toggle('dnd-hidden', !corrente);
+    btnModCamp.classList.toggle('dnd-hidden', !corrente || !gestisce(corrente));
   }
+
+  const gestisce = c => isEditor || (!!profile && !!c && c.master_id === profile.id);
 
   async function seleziona(campagna, focus) {
     corrente = campagna;
+    canEdit = gestisce(campagna);
     renderTabs();
     if (!campagna) {
       contenutoEl.innerHTML = `<div class="dnd-empty" style="margin-top:2rem;">
-        Nessuna campagna ancora iniziata.${canEdit ? '<br>Creane una con il pulsante <strong>Nuova campagna</strong>.' : '<br>I dadi attendono.'}
+        Nessuna campagna ancora iniziata.${isEditor ? '<br>Creane una con il pulsante <strong>Nuova campagna</strong>.' : '<br>I dadi attendono.'}
       </div>`;
       return;
     }
     aggiornaHash();
 
-    const [, pgRes, linkRes, capRes] = await Promise.all([
-      DND.caricaIndice(campagna.id),
-      db().from('dnd_personaggi')
-        .select('id, nome, ritratto, razza, classe, livello, png, stato, pf_attuali, pf_massimi, ordine')
+    const [pgRes, linkRes, capRes] = await Promise.all([
+      // Tutta la riga: condizioni e modificatori servono anche al Tavolo (iniziativa)
+      db().from('dnd_personaggi').select('*')
         .eq('campagna_id', campagna.id).order('ordine').order('nome'),
-      db().from('dnd_personaggio_utenti').select('personaggio_id, user_id'),
+      // Solo i collegamenti delle schede di questa campagna
+      db().from('dnd_personaggio_utenti').select('personaggio_id, user_id, dnd_personaggi!inner(campagna_id)')
+        .eq('dnd_personaggi.campagna_id', campagna.id),
       db().from('dnd_capitoli').select('*, dnd_capitolo_immagini(id, url, didascalia, ordine)')
         .eq('campagna_id', campagna.id).order('ordine').order('sessione').order('created_at'),
     ]);
-    if (pgRes.error || capRes.error) console.error('[D&D]', pgRes.error || capRes.error);
+    const errore = pgRes.error || linkRes.error || capRes.error;
+    if (errore) {
+      console.error('[D&D]', errore);
+      showToast(`Parte della campagna non si è caricata: ${errore.message}`, 'error');
+    }
+    // L'indice dei collegamenti [[Nome]] riusa i capitoli appena scaricati
+    await DND.caricaIndice(campagna.id, capRes.data || []);
 
     const giocatori = {};
     (linkRes.data || []).forEach(l => (giocatori[l.personaggio_id] ||= []).push(l.user_id));
@@ -168,7 +183,9 @@
 
   // Contesto condiviso con i moduli Mappa e Compendio
   const ctx = (focus = null) => ({
-    campagna: corrente, canEdit, profile, capitoli, personaggi, nomi, focus,
+    campagna: corrente, canEdit, isEditor, profile, capitoli, personaggi, nomi, focus,
+    // Il Master (o un Admin, o un Editor se non c'è Master) vede i contenuti nascosti
+    vedeSegreti: !!profile && (profile.role === 'admin' || corrente.master_id === profile.id || (!corrente.master_id && isEditor)),
     // Chi gioca nella campagna (o ne è il Master) può aggiornare il tesoro
     giocaCampagna: !!profile && (corrente.master_id === profile.id || personaggi.some(p => p.giocatori.includes(profile.id))),
     campoImmagine, apriModal, chiudiModal,
@@ -210,6 +227,7 @@
     else if (key === 'mappa') DNDMappa.render(pannello, ctx(focus));
     else if (key === 'cronologia') DNDCronologia.render(pannello, ctx(focus));
     else if (key === 'tesoro') DNDTesoro.render(pannello, ctx());
+    else if (key === 'tavolo') DNDTavolo.render(pannello, ctx());
     else DNDCompendio.render(pannello, ctx(focus), key === 'bestiario' ? 'nemico' : 'personaggio');
 
     if (key === 'compagnia' || key === 'cronaca') bindContenuto();
@@ -243,6 +261,7 @@
           ${[p.razza, p.classe].filter(Boolean).map(escapeHtml).join(' · ') || '&nbsp;'}<br>
           <strong>Livello ${p.livello}</strong>
         </div>
+        ${DND.htmlCondizioni(p, true)}
         ${hp !== null ? `<div class="dnd-card__hp" title="PF ${p.pf_attuali ?? p.pf_massimi}/${p.pf_massimi}"><span style="width:${hp}%"></span></div>` : ''}
         ${!p.png ? `<div class="dnd-card__players">${nomiGiocatori.length
           ? `<i class="fa-solid fa-dice-d20" aria-hidden="true"></i> ${nomiGiocatori.map(escapeHtml).join(', ')}`
@@ -252,9 +271,9 @@
 
   // Chi e cosa compare nel capitolo (per nome o con [[Nome]]): link alle loro voci
   function citatiNelCapitolo(cap) {
-    const testo = (cap.contenuto || '').toLowerCase();
+    const testo = cap.contenuto || '';
     if (!testo) return '';
-    const citati = DND.vociIndice().filter(v => v.tipo !== 'capitolo' && v.nome.length >= 3 && testo.includes(v.nome.toLowerCase()));
+    const citati = DND.vociIndice().filter(v => v.tipo !== 'capitolo' && DND.citaNome(testo, v.nome));
     if (!citati.length) return '';
     return `<div class="dnd-citati">
       <span class="dnd-citati__label">In questo capitolo</span>
@@ -377,7 +396,7 @@
     cmpEl('ordine').value      = c?.ordine ?? (Math.max(0, ...campagne.map(x => x.ordine)) + 10);
     cmpEl('conclusa').checked  = !!c?.conclusa;
     cmpImg.set(c?.immagine);
-    document.getElementById('campagna-elimina').classList.toggle('dnd-hidden', !c);
+    document.getElementById('campagna-elimina').classList.toggle('dnd-hidden', !c || !isEditor);
     apriModal(cmpModal);
     cmpEl('titolo').focus();
   }
@@ -569,11 +588,14 @@
         ? await db().from('dnd_capitoli').update(payload).eq('id', capEditing.id).select().single()
         : await db().from('dnd_capitoli').insert(payload).select().single();
       if (error) throw error;
+      // Copertina sostituita: la vecchia non serve più
+      if (capEditing?.immagine && capEditing.immagine !== cap.immagine) DND.rimuoviImmagini([capEditing.immagine]);
 
       // Galleria: elimina le rimosse, aggiorna le esistenti, inserisce le nuove
       if (rimosse.length) {
         const { error: delErr } = await db().from('dnd_capitolo_immagini').delete().in('id', rimosse);
         if (delErr) throw delErr;
+        DND.rimuoviImmagini((capEditing?.dnd_capitolo_immagini || []).filter(im => rimosse.includes(im.id)).map(im => im.url));
       }
       const righe = galleria.map((im, i) => ({
         ...(im.id ? { id: im.id } : {}),
@@ -606,6 +628,7 @@
     if (!confirm(`Eliminare il capitolo "${cap.titolo}" e la sua galleria? L'azione è irreversibile.`)) return;
     const { error } = await db().from('dnd_capitoli').delete().eq('id', cap.id);
     if (error) { showToast(error.message, 'error'); return; }
+    DND.rimuoviImmagini([cap.immagine, ...(cap.dnd_capitolo_immagini || []).map(im => im.url), ...DND.immaginiNelTesto(cap.contenuto)]);
     showToast('Capitolo eliminato.');
     seleziona(corrente);
   }

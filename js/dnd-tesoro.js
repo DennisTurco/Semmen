@@ -4,6 +4,9 @@
  * Possono modificarli Editor/Admin e chi gioca nella campagna
  * (giocatori collegati a una scheda e Master).
  * Dati: semmen.dnd_tesoro, semmen.dnd_inventario (migrazione 015).
+ * Le monete si muovono con le funzioni dnd_tesoro_movimento/_correggi
+ * (migrazione 017): il calcolo lo fa il database, così due spese fatte
+ * insieme non si sovrascrivono, e tutto finisce nello storico.
  */
 
 const DNDTesoro = (function () {
@@ -21,7 +24,9 @@ const DNDTesoro = (function () {
   let ctx, root;
   let borsa = null;
   let oggetti = [];
+  let movimenti = [];
   let filtro = 'tutti';
+  let storicoAperto = false;
 
   const puo = () => ctx.canEdit || ctx.giocaCampagna;
 
@@ -30,10 +35,15 @@ const DNDTesoro = (function () {
     root = container;
     assicuraModale();
     root.innerHTML = `<section class="dnd-section"><div class="dnd-empty">Conto le monete...</div></section>`;
-    const [t, inv] = await Promise.all([
+    const [t, inv, mov] = await Promise.all([
       db().from('dnd_tesoro').select('*').eq('campagna_id', ctx.campagna.id).maybeSingle(),
       db().from('dnd_inventario').select('*').eq('campagna_id', ctx.campagna.id).order('ordine').order('nome'),
+      db().from('dnd_tesoro_movimenti').select('*').eq('campagna_id', ctx.campagna.id)
+        .order('created_at', { ascending: false }).limit(40),
     ]);
+    // Lo storico arriva con la migrazione 017: senza, il tesoro funziona lo stesso
+    if (mov.error) console.warn('[Tesoro] storico non disponibile:', mov.error.message);
+    movimenti = mov.data || [];
     if (t.error || inv.error) {
       console.error('[Tesoro]', t.error || inv.error);
       root.innerHTML = `<section class="dnd-section"><div class="dnd-empty">Tesoro non disponibile.
@@ -83,6 +93,18 @@ const DNDTesoro = (function () {
             </form>` : ''}
         </div>
 
+        ${movimenti.length ? `
+          <details class="dnd-storico" ${storicoAperto ? 'open' : ''}>
+            <summary><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>Storico del tesoro</summary>
+            <ul class="dnd-storico__lista">
+              ${movimenti.map(m => `
+                <li class="${m.delta > 0 ? 'piu' : m.delta < 0 ? 'meno' : ''}">
+                  <span class="dnd-storico__testo">${escapeHtml(m.descrizione)}</span>
+                  <span class="dnd-storico__chi">${escapeHtml(ctx.nomi[m.user_id] || (m.user_id === ctx.profile?.id ? 'Tu' : 'Qualcuno'))} · ${quando(m.created_at)}</span>
+                </li>`).join('')}
+            </ul>
+          </details>` : ''}
+
         <div class="dnd-section__head" style="margin-top:2.5rem;">
           <h3 class="dnd-section__title" style="font-size:1.2rem;"><i class="fa-solid fa-box-open" aria-hidden="true"></i>Inventario</h3>
           ${puo() ? `<button type="button" class="btn btn--outline" data-nuovo-oggetto><i class="fa-solid fa-plus" aria-hidden="true"></i>Nuovo oggetto</button>` : ''}
@@ -112,6 +134,7 @@ const DNDTesoro = (function () {
       });
       document.getElementById('tesoro-modifica').addEventListener('click', apriBorsa);
     }
+    root.querySelector('.dnd-storico')?.addEventListener('toggle', e => { storicoAperto = e.target.open; });
     root.querySelector('[data-nuovo-oggetto]')?.addEventListener('click', () => apriOggetto(null));
     root.querySelectorAll('[data-filtro]').forEach(b => b.addEventListener('click', () => { filtro = b.dataset.filtro; disegna(); }));
     root.querySelectorAll('[data-oggetto]').forEach(b => b.addEventListener('click', () => apriOggetto(oggetti.find(o => o.id === b.dataset.oggetto))));
@@ -137,23 +160,36 @@ const DNDTesoro = (function () {
       </article>`;
   }
 
-  async function salvaBorsa(nuova, msg) {
-    const { data, error } = await db().from('dnd_tesoro')
-      .upsert({ ...nuova, campagna_id: ctx.campagna.id, updated_at: new Date().toISOString() })
-      .select().single();
-    if (error) { showToast(error.message, 'error'); return false; }
-    borsa = data;
-    showToast(msg);
-    disegna();
-    return true;
+  // "3 ore fa", "ieri", "12 nov"
+  function quando(iso) {
+    const d = new Date(iso);
+    const min = Math.round((Date.now() - d) / 60000);
+    if (min < 1) return 'adesso';
+    if (min < 60) return `${min} min fa`;
+    if (min < 24 * 60) return `${Math.round(min / 60)} ore fa`;
+    return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
   }
 
-  function movimento(k, delta) {
+  // Dopo un cambio: borsa nuova dal database e storico aggiornato
+  async function dopoCambio(riga, msg) {
+    borsa = riga;
+    const { data } = await db().from('dnd_tesoro_movimenti').select('*').eq('campagna_id', ctx.campagna.id)
+      .order('created_at', { ascending: false }).limit(40);
+    if (data) movimenti = data;
+    showToast(msg);
+    disegna();
+  }
+
+  async function movimento(k, delta) {
     if (!delta) return;
-    const nuovo = (borsa[k] || 0) + delta;
     const m = MONETE.find(x => x.k === k);
-    if (nuovo < 0) { showToast(`Non ci sono abbastanza monete di ${m.label.toLowerCase()} (${borsa[k] || 0}).`, 'error'); return; }
-    salvaBorsa({ ...borsa, [k]: nuovo }, delta > 0 ? `+${delta} ${m.abbr} nella borsa comune.` : `${delta} ${m.abbr}: speso.`);
+    const { data, error } = await db().rpc('dnd_tesoro_movimento', { p_campagna_id: ctx.campagna.id, p_moneta: k, p_delta: delta });
+    if (error) {
+      showToast(/abbastanza/.test(error.message)
+        ? `Non ci sono abbastanza monete di ${m.label.toLowerCase()}.` : error.message, 'error');
+      return;
+    }
+    dopoCambio(data, delta > 0 ? `+${delta} ${m.abbr} nella borsa comune.` : `${delta} ${m.abbr}: speso.`);
   }
 
   /* ── Modali ─────────────────────────────────────────────────── */
@@ -251,9 +287,14 @@ const DNDTesoro = (function () {
 
     $('borsa-form').addEventListener('submit', async e => {
       e.preventDefault();
-      const nuova = { ...borsa, note: $('borsa-note').value.trim() || null };
-      MONETE.forEach(m => { nuova[m.k] = Math.max(0, Number($(`borsa-${m.k}`).value) || 0); });
-      if (await salvaBorsa(nuova, 'Borsa aggiornata.')) ctx.chiudiModal($('borsa-modal'));
+      const v = k => Math.max(0, Number($(`borsa-${k}`).value) || 0);
+      const { data, error } = await db().rpc('dnd_tesoro_correggi', {
+        p_campagna_id: ctx.campagna.id, p_mr: v('mr'), p_ma: v('ma'), p_me: v('me'), p_mo: v('mo'), p_mp: v('mp'),
+        p_note: $('borsa-note').value,
+      });
+      if (error) { showToast(error.message, 'error'); return; }
+      ctx.chiudiModal($('borsa-modal'));
+      dopoCambio(data, 'Borsa aggiornata.');
     });
 
     const img = ctx.campoImmagine('oggetto');
@@ -301,6 +342,7 @@ const DNDTesoro = (function () {
         ? await db().from('dnd_inventario').update(payload).eq('id', editing.id).select().single()
         : await db().from('dnd_inventario').insert(payload).select().single();
       if (error) { $('oggetto-error').textContent = error.message; return; }
+      if (editing?.immagine && editing.immagine !== data.immagine) DND.rimuoviImmagini([editing.immagine]);
       if (editing) Object.assign(editing, data); else oggetti.push(data);
       ctx.chiudiModal($('oggetto-modal'));
       showToast(editing ? `"${data.nome}" aggiornato.` : `"${data.nome}" finisce nello zaino.`);
@@ -311,6 +353,7 @@ const DNDTesoro = (function () {
       if (!editing || !confirm(`Eliminare "${editing.nome}" dall'inventario?`)) return;
       const { error } = await db().from('dnd_inventario').delete().eq('id', editing.id);
       if (error) { showToast(error.message, 'error'); return; }
+      DND.rimuoviImmagini([editing.immagine]);
       oggetti = oggetti.filter(o => o !== editing);
       ctx.chiudiModal($('oggetto-modal'));
       showToast('Oggetto eliminato.');

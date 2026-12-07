@@ -12,13 +12,35 @@
   const indietro = document.getElementById('scheda-indietro');
 
   let profile   = null;
-  let isEditor  = false;
+  let isEditor  = false;    // Editor/Admin del sito
+  let gestisce  = false;    // Editor/Admin o Master della campagna di questa scheda
+  let note      = [];       // note private visibili a chi guarda (dnd_note_private)
   let pg        = null;     // riga dnd_personaggi
   let giocatori = [];       // user_id collegati
   let campagna  = null;
   let nomi      = {};
 
-  const puoModificare = () => isEditor || (!!profile && giocatori.includes(profile.id));
+  const puoModificare = () => gestisce || (!!profile && giocatori.includes(profile.id));
+  const eMaster = c => isEditor || (!!profile && !!c && c.master_id === profile.id);
+  // Appunti del Master: li vede il Master, un Admin, o un Editor se la campagna non ha Master
+  const vedeSegreti = () => !!profile && (profile.role === 'admin' || campagna?.master_id === profile.id || (!campagna?.master_id && isEditor));
+
+  // I quattro riquadri della personalità, come sulla scheda cartacea
+  const PERSONALITA = [['tratti', 'Tratti caratteriali'], ['ideali', 'Ideali'], ['legami', 'Legami'], ['difetti', 'Difetti']];
+
+  // Numero di dadi vita dal testo: "3d10" → 3, "2d10 + 1d8" → 3
+  const contaDadi = t => (String(t || '').match(/\d*\s*d\s*\d+/gi) || []).reduce((n, m) => n + (parseInt(m, 10) || 1), 0);
+  const dadiRimasti = () => {
+    const tot = contaDadi(pg.dadi_vita);
+    return Math.max(0, Math.min(tot, pg.dadi_vita_rimasti ?? tot));
+  };
+  // Incantesimi conosciuti, con l'indice originale (serve per segnarli preparati)
+  const listaIncantesimi = () => (Array.isArray(pg.incantesimi_lista) ? pg.incantesimi_lista : [])
+    .map((x, i) => ({ ...x, i, livello: Number(x?.livello) || 0 })).filter(x => x.nome);
+  const slotTotali = l => Math.max(0, Number((pg.slot_incantesimi || [])[l - 1]) || 0);
+  const slotSpesi  = l => Math.max(0, Math.min(slotTotali(l), Number((pg.slot_spesi || [])[l - 1]) || 0));
+  const armiValide = () => (Array.isArray(pg.armi) ? pg.armi : []).filter(a => a && a.nome);
+  const haBonus = a => a.bonus !== null && a.bonus !== undefined && a.bonus !== '';
 
   /* ── Avvio ──────────────────────────────────────────────────── */
   document.addEventListener('DOMContentLoaded', async () => {
@@ -28,9 +50,10 @@
 
     const nuovoIn = new URLSearchParams(location.search).get('nuovo');
     if (nuovoIn) {
-      if (!isEditor) { messaggio('Solo Editor e Admin possono creare nuovi personaggi.'); return; }
-      const { data } = await db().from('dnd_campagne').select('id, titolo').eq('id', nuovoIn).single();
+      const { data } = await db().from('dnd_campagne').select('id, titolo, master_id').eq('id', nuovoIn).single();
       campagna = data;
+      gestisce = eMaster(campagna);
+      if (!gestisce) { messaggio('Solo il Master della campagna, gli Editor e gli Admin possono creare nuovi personaggi.'); return; }
       indietro.href = `dnd.html#${nuovoIn}`;
       schedaEl.innerHTML = '';
       apriModifica({ campagna_id: nuovoIn, livello: 1, stato: 'attivo', tiri_salvezza: [], abilita: [] });
@@ -48,14 +71,23 @@
   async function carica(id) {
     if (!id) { messaggio('Nessun personaggio selezionato. <a href="dnd.html">Torna alle campagne</a>.'); return; }
     const [{ data, error }, { data: link }] = await Promise.all([
-      db().from('dnd_personaggi').select('*, dnd_campagne(id, titolo)').eq('id', id).maybeSingle(),
+      db().from('dnd_personaggi').select('*, dnd_campagne(id, titolo, master_id)').eq('id', id).maybeSingle(),
       db().from('dnd_personaggio_utenti').select('user_id').eq('personaggio_id', id),
     ]);
     if (error || !data) { messaggio('Questo personaggio non esiste, o è caduto nell\'oblio.'); return; }
     pg = data;
     campagna = data.dnd_campagne;
     giocatori = (link || []).map(l => l.user_id);
-    [nomi] = await Promise.all([DND.nomiUtenti(), DND.caricaIndice(pg.campagna_id)]);
+    gestisce = eMaster(campagna);
+    const [nomiRes, , noteRes] = await Promise.all([
+      DND.nomiUtenti(), DND.caricaIndice(pg.campagna_id),
+      profile ? db().from('dnd_note_private').select('*').eq('personaggio_id', id) : { data: [] },
+    ]);
+    nomi = nomiRes;
+    // Senza la migrazione 017 la tabella non c'è: niente note, la scheda funziona lo stesso
+    note = noteRes.error ? [] : noteRes.data || [];
+    // I tiri fatti da questa scheda finiscono nello storico della campagna
+    DND.impostaContestoTiri({ campagna_id: pg.campagna_id, personaggio_id: pg.id, chi: pg.nome });
     indietro.href = `dnd.html#${pg.campagna_id}`;
     indietro.lastChild.textContent = campagna ? `Torna a ${campagna.titolo}` : 'Torna alla campagna';
     document.title = `${pg.nome} | La Setta del Semmen`;
@@ -84,19 +116,81 @@
       <div class="dnd-box dnd-box--scrivi">
         <p class="dnd-box__title dnd-box__title--top">${titolo}</p>
         ${extra}
-        ${testo ? `<div class="dnd-testo">${DND.md(testo)}</div>` : '<p class="dnd-vuoto dnd-solo-schermo">—</p>'}
+        ${testo ? `<div class="dnd-testo">${DND.md(testo)}</div>` : extra ? '' : '<p class="dnd-vuoto dnd-solo-schermo">—</p>'}
         <div class="dnd-righe" style="--righe:${righe}" aria-hidden="true"></div>
       </div>`;
     const cerchi = n => '<span class="dnd-cerchio" aria-hidden="true"></span>'.repeat(n);
+    // Contatore con − / + (PF temporanei, dadi vita) per chi può modificare
+    const contatore = (campo, label, attivo) => `
+      <span class="dnd-campo">
+        <span class="dnd-campo__label">${label}</span>
+        <span class="dnd-contatore">
+          ${editabile && attivo ? `<button type="button" class="dnd-hp__btn dnd-hp__btn--mini" data-conta="${campo}" data-delta="-1" aria-label="${label}: togli uno">−</button>` : ''}
+          <span class="dnd-contatore__val" id="conta-${campo}">${testoContatore(campo)}</span>
+          ${editabile && attivo ? `<button type="button" class="dnd-hp__btn dnd-hp__btn--mini" data-conta="${campo}" data-delta="1" aria-label="${label}: aggiungi uno">+</button>` : ''}
+        </span>
+      </span>`;
+
+    // Armi: clic su nome o bonus = tiro per colpire, clic sui danni = tiro dei danni
+    const armi = armiValide();
+    const tabellaArmi = armi.length ? `
+      <table class="dnd-armi">
+        <thead><tr><th>Nome</th><th>Bonus</th><th>Danni / Tipo</th></tr></thead>
+        <tbody>
+          ${armi.map(a => {
+            const tiro = `data-roll="Attacco con ${escapeHtml(a.nome)}" data-mod="${Number(a.bonus) || 0}" title="Tira per colpire"`;
+            return `<tr>
+              <td ${tiro}>${escapeHtml(a.nome)}</td>
+              <td ${tiro}>${haBonus(a) ? DND.fmtMod(Number(a.bonus)) : '—'}</td>
+              <td ${a.danni ? `data-danni="${escapeHtml(a.danni)}" data-arma="${escapeHtml(a.nome)}" title="Tira i danni"` : ''}>${escapeHtml(a.danni || '—')}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>` : '';
+
+    const personalita = PERSONALITA.map(([k, l]) => `
+      <h3 class="dnd-magia__h">${l}</h3>
+      ${pg[k] ? `<div class="dnd-testo">${DND.md(pg[k])}</div>` : '<p class="dnd-vuoto dnd-solo-schermo">—</p>'}`).join('');
 
     // Incantesimi: caratteristica da incantatore, CD e bonus di attacco
     const carInc = pg.caratteristica_incantatore;
     const modInc = carInc ? modDi(carInc) : null;
-    const slot = (pg.slot_incantesimi || []).map((n, i) => ({ livello: i + 1, n: Number(n) || 0 })).filter(x => x.n > 0);
-    const haMagia = carInc || pg.trucchetti || pg.incantesimi || slot.length;
+    // Incantesimi divisi per livello (0 = trucchetti), come sul retro della scheda cartacea:
+    // a schermo solo i livelli con incantesimi o slot
+    const incantesimi = listaIncantesimi();
+    const livelli = Array.from({ length: 10 }, (_, l) => l)
+      .filter(l => incantesimi.some(x => x.livello === l) || slotTotali(l) > 0);
+    const haMagia = carInc || pg.incantesimi || livelli.length;
+    // Slot: cerchi pieni = spesi; clic per spenderli o recuperarli
+    const cerchiSlot = l => Array.from({ length: slotTotali(l) }, (_, k) => {
+      const speso = k < slotSpesi(l) ? 'is-speso' : '';
+      return editabile
+        ? `<button type="button" class="dnd-cerchio dnd-cerchio--slot ${speso}" data-slot="${l}" data-k="${k + 1}" aria-label="Slot di ${l}° livello n. ${k + 1}${speso ? ', speso' : ''}"></button>`
+        : `<span class="dnd-cerchio ${speso}" aria-hidden="true"></span>`;
+    }).join('');
+    const htmlLivelli = livelli.map(l => {
+      const voci = incantesimi.filter(x => x.livello === l);
+      const cliccabile = editabile && l > 0;
+      return `
+        <div class="dnd-livello">
+          <h3 class="dnd-magia__h">
+            <span class="dnd-livello__num">${l}</span>${l === 0 ? 'Trucchetti' : `${l}° livello`}
+            ${l > 0 && slotTotali(l) ? `<span class="dnd-livello__slot" title="Slot: i cerchi pieni sono spesi">${cerchiSlot(l)}</span>` : ''}
+          </h3>
+          ${voci.length ? `<ul class="dnd-rolls dnd-incantesimi">${voci.map(x => `
+            <li class="${x.preparato ? 'prof' : ''} ${cliccabile ? '' : 'dnd-fisso'}" ${cliccabile ? `data-prepara="${x.i}" title="${x.preparato ? 'Togli dai preparati' : 'Segna come preparato'}"` : ''}>
+              ${l > 0 ? '<span class="pip"></span>' : '<span class="dnd-incantesimi__punto" aria-hidden="true">✦</span>'}${escapeHtml(x.nome)}
+            </li>`).join('')}</ul>` : '<p class="dnd-vuoto">—</p>'}
+        </div>`;
+    }).join('');
     const monete = [['mp', 'Platino'], ['mo', 'Oro'], ['me', 'Electrum'], ['ma', 'Argento'], ['mr', 'Rame']];
 
     schedaEl.innerHTML = `
+      <div class="dnd-sheet__actions dnd-sheet__actions--top">
+        <button type="button" class="btn btn--outline" id="pg-condividi"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i>Condividi</button>
+        <button type="button" class="btn btn--outline" id="pg-stampa"><i class="fa-solid fa-print" aria-hidden="true"></i>Stampa scheda</button>
+        ${editabile ? `<button type="button" class="btn btn--primary" id="pg-modifica"><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica scheda</button>` : ''}
+      </div>
       <article class="dnd-sheet">
         ${stato ? `<span class="dnd-sheet__stamp">${stato.label}</span>` : ''}
         <header class="dnd-sheet__head">
@@ -116,6 +210,23 @@
             <p class="dnd-sheet__players">${pg.png
               ? '<i class="fa-solid fa-mask" aria-hidden="true"></i>Personaggio non giocante'
               : `<i class="fa-solid fa-dice-d20" aria-hidden="true"></i>${nomiGiocatori.length ? `Giocato da ${giocatori.filter(id => nomi[id]).map(id => `<a class="link-profilo" href="profilo.html?id=${id}">${escapeHtml(nomi[id])}</a>`).join(', ')}` : 'Nessun giocatore collegato'}`}</p>
+            ${DND.htmlCondizioni(pg)}
+            ${editabile ? `
+              <details class="dnd-condizioni-edit">
+                <summary><i class="fa-solid fa-heart-crack" aria-hidden="true"></i>Condizioni</summary>
+                <div class="dnd-chips">
+                  ${DND.CONDIZIONI.map(c => {
+                    const on = (pg.condizioni || []).includes(c.key);
+                    return `<button type="button" data-condizione="${c.key}" class="${on ? 'active' : ''}" aria-pressed="${on}"><i class="fa-solid ${c.icon}" aria-hidden="true"></i>${c.label}</button>`;
+                  }).join('')}
+                </div>
+                <div class="dnd-contatore dnd-contatore--indeb">
+                  <span class="dnd-campo__label">Indebolimento</span>
+                  <button type="button" class="dnd-hp__btn dnd-hp__btn--mini" data-indeb="-1" aria-label="Togli un livello di indebolimento">−</button>
+                  <span class="dnd-contatore__val">${Number(pg.indebolimento) || 0}</span>
+                  <button type="button" class="dnd-hp__btn dnd-hp__btn--mini" data-indeb="1" aria-label="Aggiungi un livello di indebolimento">+</button>
+                </div>
+              </details>` : ''}
           </div>
         </header>
 
@@ -125,14 +236,19 @@
             ${DND.CARATTERISTICHE.map(c => `
               <div class="dnd-ability" data-roll="${c.label}" data-mod="${modDi(c.key)}" title="Prova di ${c.label}">
                 <div class="dnd-ability__label">${c.label}</div>
-                <div class="dnd-ability__mod">${DND.fmtMod(modDi(c.key))}</div>
-                <div class="dnd-ability__score">${pg[c.key]}</div>
+                <!-- Come sulla scheda cartacea: punteggio grande, modificatore nella bolla -->
+                <div class="dnd-ability__mod">${pg[c.key]}</div>
+                <div class="dnd-ability__score">${DND.fmtMod(modDi(c.key))}</div>
               </div>`).join('')}
           </div>
 
           <!-- Colonna 2: competenze, tiri salvezza, abilità -->
           <div>
-            <div class="dnd-mini-stats">
+            <div class="dnd-mini-stats dnd-mini-stats--3">
+              <div class="dnd-mini dnd-ispirazione ${pg.ispirazione ? 'is-on' : ''} ${editabile ? 'dnd-shield--click' : ''}" id="pg-ispirazione-toggle"
+                ${editabile ? `role="button" tabindex="0" aria-pressed="${!!pg.ispirazione}" title="Concedi o spendi l'ispirazione"` : ''}>
+                <div class="dnd-mini__val">${pg.ispirazione ? '✦' : '&nbsp;'}</div><div class="dnd-mini__label">Ispirazione</div>
+              </div>
               <div class="dnd-mini"><div class="dnd-mini__val">${DND.fmtMod(bc)}</div><div class="dnd-mini__label">Bonus Competenza</div></div>
               <div class="dnd-mini"><div class="dnd-mini__val">${perc}</div><div class="dnd-mini__label">Percezione Passiva</div></div>
             </div>
@@ -175,10 +291,9 @@
               </div>
               ${pfMax ? `<div class="dnd-hp__bar dnd-solo-schermo"><span id="pf-bar" style="width:${pfPerc}%"></span></div>` : ''}
               <p class="dnd-box__title">Punti Ferita</p>
-              <div class="dnd-campi">
-                <span class="dnd-campo"><span class="dnd-campo__label">PF attuali</span><span class="dnd-campo__linea"></span></span>
-                <span class="dnd-campo"><span class="dnd-campo__label">PF temporanei</span><span class="dnd-campo__linea"></span></span>
-                <span class="dnd-campo"><span class="dnd-campo__label">Dadi vita</span><span class="dnd-campo__val">${escapeHtml(pg.dadi_vita || '')}</span><span class="dnd-campo__linea"></span></span>
+              <div class="dnd-campi dnd-campi--2">
+                ${contatore('pf_temporanei', 'PF temporanei', true)}
+                ${contatore('dadi_vita_rimasti', 'Dadi vita rimasti', contaDadi(pg.dadi_vita) > 0)}
               </div>
               <div class="dnd-morte">
                 <span class="dnd-campo__label">Tiri contro la morte</span>
@@ -186,8 +301,8 @@
                 <span>Fallimenti ${cerchi(3)}</span>
               </div>
             </div>
-            ${box('Attacchi e Incantesimi da Combattimento', pg.attacchi, 5)}
-            <div class="dnd-box dnd-box--scrivi">
+            ${box('Attacchi e Incantesimi da Combattimento', pg.attacchi, 5, tabellaArmi)}
+            <div class="dnd-box dnd-box--monete">
               <p class="dnd-box__title dnd-box__title--top">Monete</p>
               <div class="dnd-monete">
                 ${monete.map(([k, l]) => `
@@ -211,45 +326,21 @@
               <div class="dnd-mini"><div class="dnd-mini__val">${modInc != null ? 8 + bc + modInc : '&nbsp;'}</div><div class="dnd-mini__label">CD Tiro Salvezza</div></div>
               <div class="dnd-mini ${modInc != null ? 'dnd-shield--click' : ''}" ${modInc != null ? `data-roll="Attacco con incantesimo" data-mod="${bc + modInc}" title="Tira l'attacco con incantesimo"` : ''}><div class="dnd-mini__val">${modInc != null ? DND.fmtMod(bc + modInc) : '&nbsp;'}</div><div class="dnd-mini__label">Bonus Attacco</div></div>
             </div>
-            <div class="dnd-magia__grid">
-              <div>
-                <h3 class="dnd-magia__h">Trucchetti</h3>
-                ${pg.trucchetti ? `<div class="dnd-testo">${DND.md(pg.trucchetti)}</div>` : ''}
-                <div class="dnd-righe" style="--righe:5" aria-hidden="true"></div>
-                <h3 class="dnd-magia__h">Slot incantesimo</h3>
-                <table class="dnd-slot">
-                  <tbody>
-                    ${Array.from({ length: 9 }, (_, i) => {
-                      const s = slot.find(x => x.livello === i + 1);
-                      return `<tr class="${s ? '' : 'dnd-solo-stampa'}"><th>${i + 1}°</th><td>${s ? cerchi(s.n) : ''}<span class="dnd-campo__linea"></span></td></tr>`;
-                    }).join('')}
-                  </tbody>
-                </table>
-                ${slot.length ? '' : '<p class="dnd-vuoto dnd-solo-schermo">Nessuno slot.</p>'}
-              </div>
-              <div>
-                <h3 class="dnd-magia__h">Incantesimi conosciuti / preparati</h3>
-                ${pg.incantesimi ? `<div class="dnd-testo">${DND.md(pg.incantesimi)}</div>` : ''}
-                <div class="dnd-righe" style="--righe:14" aria-hidden="true"></div>
-              </div>
-            </div>
+            ${livelli.length ? `<div class="dnd-livelli">${htmlLivelli}</div>` : haMagia ? '<p class="dnd-vuoto dnd-solo-schermo">Nessun incantesimo registrato.</p>' : ''}
+            ${pg.incantesimi ? `<h3 class="dnd-magia__h">Note sugli incantesimi</h3><div class="dnd-testo">${DND.md(pg.incantesimi)}</div>` : ''}
           </section>
 
           <div class="dnd-sheet__lore">
             ${box('Equipaggiamento', pg.equipaggiamento, 8)}
             ${box('Privilegi e Tratti', pg.privilegi, 8)}
-            ${box('Personalità', pg.personalita, 4)}
+            ${box('Personalità', null, 4, personalita)}
             ${box('Note di gioco', pg.note, 8)}
           </div>
           ${box('Storia', pg.storia, 6, '')}
+          ${htmlNotePrivate()}
           <div class="dnd-solo-schermo">${DND.htmlCitatoIn(pg.nome)}</div>
         </div>
 
-        <div class="dnd-sheet__actions">
-          <button type="button" class="btn btn--outline" id="pg-condividi"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i>Condividi</button>
-          <button type="button" class="btn btn--outline" id="pg-stampa"><i class="fa-solid fa-print" aria-hidden="true"></i>Stampa scheda</button>
-          ${editabile ? `<button type="button" class="btn btn--outline" id="pg-modifica"><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica scheda</button>` : ''}
-        </div>
       </article>`;
 
     hintEl.classList.remove('dnd-hidden');
@@ -260,9 +351,35 @@
     schedaEl.querySelectorAll('[data-zoom], .dnd-testo img').forEach(img => {
       img.addEventListener('click', () => DND.apriLightbox(img.src, img.alt));
     });
+    schedaEl.querySelectorAll('[data-danni]').forEach(el => {
+      el.addEventListener('click', () => DND.tiraFormula(`Danni ${el.dataset.arma}`, el.dataset.danni, { minimoZero: true }));
+    });
     schedaEl.querySelectorAll('[data-pf]').forEach(btn => {
       btn.addEventListener('click', () => cambiaPf(Number(btn.dataset.pf)));
     });
+    schedaEl.querySelectorAll('[data-prepara]').forEach(li => {
+      li.addEventListener('click', () => cambiaPreparato(Number(li.dataset.prepara)));
+    });
+    schedaEl.querySelectorAll('[data-slot]').forEach(btn => {
+      btn.addEventListener('click', () => cambiaSlot(Number(btn.dataset.slot), Number(btn.dataset.k)));
+    });
+    schedaEl.querySelectorAll('[data-condizione]').forEach(btn => {
+      btn.addEventListener('click', () => cambiaCondizione(btn.dataset.condizione));
+    });
+    schedaEl.querySelectorAll('[data-indeb]').forEach(btn => {
+      btn.addEventListener('click', () => cambiaIndebolimento(Number(btn.dataset.indeb)));
+    });
+    schedaEl.querySelectorAll('[data-nota-modifica]').forEach(btn => {
+      btn.addEventListener('click', () => modificaNota(btn.dataset.notaModifica));
+    });
+    schedaEl.querySelectorAll('[data-conta]').forEach(btn => {
+      btn.addEventListener('click', () => cambiaContatore(btn.dataset.conta, Number(btn.dataset.delta)));
+    });
+    const ispirazione = document.getElementById('pg-ispirazione-toggle');
+    if (editabile) {
+      ispirazione.addEventListener('click', cambiaIspirazione);
+      ispirazione.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cambiaIspirazione(); } });
+    }
     document.getElementById('pg-modifica')?.addEventListener('click', () => apriModifica(pg));
     document.getElementById('pg-stampa').addEventListener('click', () => window.print());
     preparaStampa(bc, ts, ab, modDi, perc, iniz);
@@ -295,7 +412,36 @@
     const giocatore = giocatori.map(id => nomi[id]).filter(Boolean).join(', ');
     const carInc = pg.caratteristica_incantatore;
     const modInc = carInc ? modDi(carInc) : null;
-    const slot = pg.slot_incantesimi || [];
+    // Retro della scheda cartacea: un riquadro per livello (0-9) in tre colonne,
+    // con gli incantesimi scritti e righe vuote col pallino "preparato"
+    const incantesimi = listaIncantesimi();
+    const PESI = [3, 4, 4, 4, 3, 3, 2, 2, 2, 2];   // spazio relativo dei riquadri, come sulla carta
+    const livelloStampa = l => `
+      <section class="st-box st-livello" style="flex:${PESI[l]} 1 0">
+        <div class="st-livello__testa">
+          <span class="st-livello__num">${l}</span>
+          ${l === 0
+            ? '<span class="st-livello__nome">Trucchetti</span>'
+            : `<span class="st-livello__slot"><small>Slot totali</small><span>${cerchi(slotTotali(l)) || '&nbsp;'}</span></span>
+               <span class="st-livello__slot st-livello__slot--spesi"><small>Slot spesi</small><span>&nbsp;</span></span>`}
+        </div>
+        <ul class="st-lista st-incantesimi">
+          ${incantesimi.filter(x => x.livello === l).map(x => `<li>${l ? `<span class="st-pallino ${x.preparato ? 'pieno' : ''}"></span>` : ''}${e(x.nome)}</li>`).join('')}
+          ${`<li>${l ? '<span class="st-pallino"></span>' : ''}</li>`.repeat(24)}
+        </ul>
+      </section>`;
+    // Tabella delle armi come sulla carta: almeno tre righe, le vuote per la penna
+    const armi = armiValide();
+    const tabellaArmi = `
+      <table class="st-armi">
+        <thead><tr><th>Nome</th><th>Bonus</th><th>Danni / Tipo</th></tr></thead>
+        <tbody>
+          ${Array.from({ length: Math.max(3, armi.length) }, (_, i) => {
+            const a = armi[i];
+            return `<tr><td>${a ? e(a.nome) : ''}</td><td>${a && haBonus(a) ? DND.fmtMod(Number(a.bonus)) : ''}</td><td>${a ? e(a.danni || '') : ''}</td></tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
     const storia = (pg.storia || '').length > 700 ? pg.storia.slice(0, 700).replace(/\s\S*$/, '') + '…' : pg.storia;
 
     // Elementi della Setta: sigillo, fascia in alto, piè di pagina
@@ -310,6 +456,9 @@
         <span class="st-fascia__titolo">✦ ${titolo} ✦</span>
         <span class="st-fascia__campagna">${e(campagna?.titolo || '')}</span>
       </div>`;
+    // Ornamenti interni: sigillo in filigrana al centro del foglio e fregi tra le sezioni
+    const filigrana = `<span class="st-filigrana" aria-hidden="true"><img src="img/star.png" alt=""></span>`;
+    const fregio = `<div class="st-fregio" aria-hidden="true"><span></span><i>✦</i><b>❦</b><i>✦</i><span></span></div>`;
     const piede = n => `
       <footer class="st-piede">
         <span>Ordo Arcanus Memorum</span>
@@ -321,6 +470,7 @@
       <div class="st-pagina">
         <span class="st-angolo st-angolo--nw"></span><span class="st-angolo st-angolo--ne"></span>
         <span class="st-angolo st-angolo--sw"></span><span class="st-angolo st-angolo--se"></span>
+        ${filigrana}
         ${fascia("Pergamena dell'Avventuriero")}
         <header class="st-head st-head--ritratto">
           ${ritratto}
@@ -334,16 +484,17 @@
             ${campo('Punti esperienza', pg.esperienza)}
           </div>
         </header>
+        ${fregio}
 
         <div class="st-corpo">
           <div class="st-col st-col--car">
             ${DND.CARATTERISTICHE.map(c => `
               <div class="st-car">
                 <span class="st-car__label">${c.label}</span>
-                <span class="st-car__mod">${DND.fmtMod(modDi(c.key))}</span>
-                <span class="st-car__val">${pg[c.key]}</span>
+                <span class="st-car__mod">${pg[c.key]}</span>
+                <span class="st-car__val">${DND.fmtMod(modDi(c.key))}</span>
               </div>`).join('')}
-            <div class="st-mini"><span class="st-mini__val">&nbsp;</span><span class="st-mini__label">Ispirazione</span></div>
+            <div class="st-mini"><span class="st-mini__val">${pg.ispirazione ? '✦' : '&nbsp;'}</span><span class="st-mini__label">Ispirazione</span></div>
             <div class="st-mini"><span class="st-mini__val">${DND.fmtMod(bc)}</span><span class="st-mini__label">Bonus competenza</span></div>
             <div class="st-mini"><span class="st-mini__val">${perc}</span><span class="st-mini__label">Percezione passiva</span></div>
           </div>
@@ -391,14 +542,13 @@
                 <h3 class="st-titolo st-titolo--sotto">Tiri contro la morte</h3>
               </section>
             </div>
-            ${box('Attacchi e incantesimi', testo(pg.attacchi), 9)}
+            ${box('Attacchi e incantesimi', tabellaArmi + testo(pg.attacchi), 4)}
             ${box('Equipaggiamento', testo(pg.equipaggiamento), 20, 'st-riempi')}
-            <section class="st-box">
+            <!-- Monete su una sola riga: lo spazio va all'equipaggiamento -->
+            <section class="st-box st-monete">
               <h3 class="st-titolo">Monete</h3>
-              <div class="st-monete">
-                ${[['mr', 'Rame'], ['ma', 'Argento'], ['me', 'Electrum'], ['mo', 'Oro'], ['mp', 'Platino']].map(([k, l]) => `
-                  <div class="st-moneta"><span class="st-moneta__abbr">${k.toUpperCase()}</span><span class="st-moneta__val">${pg[k] || ''}</span><span class="st-moneta__riga"></span><small>${l}</small></div>`).join('')}
-              </div>
+              ${[['mr', 'Rame'], ['ma', 'Argento'], ['me', 'Electrum'], ['mo', 'Oro'], ['mp', 'Platino']].map(([k, l]) => `
+                <div class="st-moneta" title="${l}"><span class="st-moneta__abbr">${k.toUpperCase()}</span><span class="st-moneta__val">${pg[k] || ''}</span></div>`).join('')}
             </section>
           </div>
         </div>
@@ -408,6 +558,7 @@
       <div class="st-pagina">
         <span class="st-angolo st-angolo--nw"></span><span class="st-angolo st-angolo--ne"></span>
         <span class="st-angolo st-angolo--sw"></span><span class="st-angolo st-angolo--se"></span>
+        ${filigrana}
         ${fascia('Grimorio e Memorie')}
         <header class="st-head st-head--mini">
           <div class="st-nome"><span>${e(pg.nome)}</span><small>Incantesimi, tratti e storia</small></div>
@@ -418,26 +569,23 @@
           </div>
         </header>
 
+        ${fregio}
         <div class="st-magia">
-          <div class="st-magia__sx">
-            ${box('Trucchetti', testo(pg.trucchetti), 10, 'st-trucchetti')}
-            <section class="st-box">
-              <h3 class="st-titolo">Slot incantesimo</h3>
-              <table class="st-slot">
-                ${Array.from({ length: 9 }, (_, i) => `
-                  <tr><th>${i + 1}°</th><td class="st-slot__cerchi">${cerchi(Number(slot[i]) || 0)}</td><td class="st-slot__usati"></td></tr>`).join('')}
-              </table>
-              <p class="st-nota">Spunta gli slot usati, a matita: si recuperano col riposo.</p>
-            </section>
-          </div>
-          ${box('Incantesimi conosciuti / preparati', testo(pg.incantesimi), 40, 'st-riempi st-incantesimi')}
+          ${[[0, 1, 2], [3, 4, 5], [6, 7, 8, 9]].map(col => `<div class="st-magia__col">${col.map(livelloStampa).join('')}</div>`).join('')}
         </div>
 
+        ${fregio}
         <div class="st-fondo">
           ${box('Privilegi e tratti', testo(pg.privilegi), 30, 'st-riempi')}
           <div class="st-fondo__dx">
-            ${box('Personalità, ideali, legami, difetti', testo(pg.personalita), 3)}
-            ${box('Note di gioco', testo(pg.note), 30, 'st-riempi st-note')}
+            <section class="st-box st-personalita">
+              <h3 class="st-titolo">Personalità</h3>
+              <div class="st-personalita__griglia">
+                ${PERSONALITA.map(([k, l]) => `
+                  <div class="st-personalita__voce"><span class="st-campo__label">${l}</span>${testo(pg[k])}${righe(1)}</div>`).join('')}
+              </div>
+            </section>
+            ${box('Note di gioco', testo(pg.note) + (pg.incantesimi ? `<p class="st-sottotitolo">Note sugli incantesimi</p>${testo(pg.incantesimi)}` : ''), 30, 'st-riempi st-note')}
             ${box('Storia', testo(storia), 2)}
             <section class="st-box st-giuramento">
               <div class="st-giuramento__firma"><span class="st-giuramento__riga"></span><small>Firma dell'avventuriero</small></div>
@@ -449,18 +597,152 @@
       </div>`;
   }
 
-  // PF al volo durante la sessione: aggiornamento ottimistico, salvataggio ritardato
-  let pfTimer = null;
+  // Cambi al volo durante la sessione (PF, ispirazione, dadi vita):
+  // aggiornamento ottimistico, un solo salvataggio ritardato per i clic ravvicinati
+  let salvaTimer = null;
+  let daSalvare = {};
+  function salvaRitardato(campi) {
+    Object.assign(daSalvare, campi);
+    clearTimeout(salvaTimer);
+    salvaTimer = setTimeout(async () => {
+      const payload = daSalvare;
+      daSalvare = {};
+      const { error } = await db().from('dnd_personaggi').update(payload).eq('id', pg.id);
+      if (error) showToast(`Scheda non salvata: ${error.message}`, 'error');
+    }, 700);
+  }
+
+  function testoContatore(campo) {
+    if (campo === 'pf_temporanei') return String(pg.pf_temporanei || 0);
+    if (!contaDadi(pg.dadi_vita)) return '—';
+    return `${dadiRimasti()} <small>/ ${escapeHtml(pg.dadi_vita)}</small>`;
+  }
+
+  function aggiornaContatore(campo) {
+    const el = document.getElementById(`conta-${campo}`);
+    if (el) el.innerHTML = testoContatore(campo);
+  }
+
+  // Il danno toglie prima i PF temporanei, poi quelli attuali (regola del manuale)
   function cambiaPf(delta) {
     const max = pg.pf_massimi;
+    if (delta < 0 && pg.pf_temporanei > 0) {
+      pg.pf_temporanei -= 1;
+      aggiornaContatore('pf_temporanei');
+      salvaRitardato({ pf_temporanei: pg.pf_temporanei });
+      return;
+    }
     pg.pf_attuali = Math.max(-max, Math.min(max, (pg.pf_attuali ?? max) + delta));
     document.getElementById('pf-val').innerHTML = `<span class="dnd-solo-schermo">${pg.pf_attuali} </span><small>/ ${max}</small>`;
     document.getElementById('pf-bar').style.width = `${Math.max(0, Math.round(100 * pg.pf_attuali / max))}%`;
-    clearTimeout(pfTimer);
-    pfTimer = setTimeout(async () => {
-      const { error } = await db().from('dnd_personaggi').update({ pf_attuali: pg.pf_attuali }).eq('id', pg.id);
-      if (error) showToast(`PF non salvati: ${error.message}`, 'error');
-    }, 700);
+    salvaRitardato({ pf_attuali: pg.pf_attuali });
+  }
+
+  function cambiaContatore(campo, delta) {
+    if (campo === 'pf_temporanei') {
+      pg.pf_temporanei = Math.max(0, (pg.pf_temporanei || 0) + delta);
+    } else {
+      pg.dadi_vita_rimasti = Math.max(0, Math.min(contaDadi(pg.dadi_vita), dadiRimasti() + delta));
+    }
+    aggiornaContatore(campo);
+    salvaRitardato({ [campo]: pg[campo] });
+  }
+
+  function cambiaPreparato(i) {
+    pg.incantesimi_lista = pg.incantesimi_lista.map((x, j) => (j === i ? { ...x, preparato: !x.preparato } : x));
+    salvaRitardato({ incantesimi_lista: pg.incantesimi_lista });
+    render();
+  }
+
+  // Clic su un cerchio: se è già speso lo si recupera (con quelli dopo), altrimenti si spende fin lì
+  function cambiaSlot(l, k) {
+    const spesi = Array.from({ length: 9 }, (_, i) => slotSpesi(i + 1));
+    spesi[l - 1] = k <= spesi[l - 1] ? k - 1 : k;
+    while (spesi.length && !spesi[spesi.length - 1]) spesi.pop();
+    pg.slot_spesi = spesi;
+    salvaRitardato({ slot_spesi: spesi });
+    render();
+  }
+
+  // Le condizioni cambiano spesso al tavolo: si salvano al volo, il riquadro resta aperto
+  function cambiaCondizione(key) {
+    const set = new Set(pg.condizioni || []);
+    if (set.has(key)) set.delete(key); else set.add(key);
+    pg.condizioni = DND.CONDIZIONI.map(c => c.key).filter(k => set.has(k));
+    salvaRitardato({ condizioni: pg.condizioni });
+    renderTenendoCondizioniAperte();
+  }
+  function cambiaIndebolimento(delta) {
+    pg.indebolimento = Math.max(0, Math.min(6, (Number(pg.indebolimento) || 0) + delta));
+    salvaRitardato({ indebolimento: pg.indebolimento });
+    renderTenendoCondizioniAperte();
+  }
+  function renderTenendoCondizioniAperte() {
+    render();
+    schedaEl.querySelector('.dnd-condizioni-edit')?.setAttribute('open', '');
+  }
+
+  /* ── Note private ────────────────────────────────────────────
+     "giocatore": le vedono e scrivono solo i giocatori collegati alla scheda.
+     "master": appunti del Master su questo personaggio. Solo a schermo. */
+  const TIPI_NOTA = {
+    giocatore: { titolo: 'Note private del giocatore', icon: 'fa-lock', aiuto: 'Le vedi solo tu (e chi gioca questa scheda con te).' },
+    master:    { titolo: 'Appunti del Master',         icon: 'fa-dragon', aiuto: 'Li vede solo il Master: segreti, agganci di trama, debiti in sospeso.' },
+  };
+  const notaDi = tipo => note.find(n => n.visibilita === tipo && n.personaggio_id === pg.id);
+  const tipiNotaVisibili = () => [
+    ...(profile && giocatori.includes(profile.id) ? ['giocatore'] : []),
+    ...(vedeSegreti() ? ['master'] : []),
+  ];
+
+  function htmlNotePrivate() {
+    const tipi = tipiNotaVisibili();
+    if (!tipi.length) return '';
+    return `<div class="dnd-note-private dnd-solo-schermo">${tipi.map(t => {
+      const n = notaDi(t);
+      return `
+        <section class="dnd-box dnd-nota-privata dnd-nota-privata--${t}" data-nota="${t}">
+          <p class="dnd-box__title dnd-box__title--top"><i class="fa-solid ${TIPI_NOTA[t].icon}" aria-hidden="true"></i> ${TIPI_NOTA[t].titolo}</p>
+          <div class="dnd-nota-privata__corpo">
+            ${n?.testo ? `<div class="dnd-testo">${DND.md(n.testo)}</div>` : `<p class="dnd-vuoto">${TIPI_NOTA[t].aiuto}</p>`}
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm" data-nota-modifica="${t}"><i class="fa-solid fa-pen" aria-hidden="true"></i>${n?.testo ? 'Modifica' : 'Scrivi'}</button>
+        </section>`;
+    }).join('')}</div>`;
+  }
+
+  function modificaNota(tipo) {
+    const sez = schedaEl.querySelector(`[data-nota="${tipo}"]`);
+    const n = notaDi(tipo);
+    sez.querySelector('.dnd-nota-privata__corpo').innerHTML = `
+      <textarea class="form-textarea" rows="6" aria-label="${TIPI_NOTA[tipo].titolo}">${escapeHtml(n?.testo || '')}</textarea>
+      <div class="dnd-nota-privata__azioni">
+        <button type="button" class="btn btn--primary btn--sm" data-salva><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>Salva</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-annulla>Annulla</button>
+      </div>`;
+    sez.querySelector('[data-nota-modifica]').remove();
+    const area = sez.querySelector('textarea');
+    area.focus();
+    sez.querySelector('[data-annulla]').addEventListener('click', render);
+    sez.querySelector('[data-salva]').addEventListener('click', async () => {
+      const testo = area.value.trim() || null;
+      const { data, error } = n
+        ? await db().from('dnd_note_private').update({ testo, updated_at: new Date().toISOString() }).eq('id', n.id).select().single()
+        : await db().from('dnd_note_private').insert({ campagna_id: pg.campagna_id, personaggio_id: pg.id, visibilita: tipo, testo }).select().single();
+      if (error) { showToast(`Nota non salvata: ${error.message}`, 'error'); return; }
+      note = note.filter(x => x !== n).concat(data);
+      showToast('Nota salvata.');
+      render();
+    });
+  }
+
+  function cambiaIspirazione() {
+    pg.ispirazione = !pg.ispirazione;
+    const el = document.getElementById('pg-ispirazione-toggle');
+    el.classList.toggle('is-on', pg.ispirazione);
+    el.setAttribute('aria-pressed', String(pg.ispirazione));
+    el.querySelector('.dnd-mini__val').innerHTML = pg.ispirazione ? '✦' : '&nbsp;';
+    salvaRitardato({ ispirazione: pg.ispirazione });
   }
 
   /* ── Modifica / creazione ───────────────────────────────────── */
@@ -514,17 +796,73 @@
     aggiornaRitratto();
   });
 
-  const TESTI = ['attacchi', 'trucchetti', 'incantesimi', 'equipaggiamento', 'privilegi', 'competenze_linguaggi', 'personalita', 'note', 'storia'];
+  const TESTI = ['attacchi', 'incantesimi', 'equipaggiamento', 'privilegi', 'competenze_linguaggi',
+                 'tratti', 'ideali', 'legami', 'difetti', 'note', 'storia'];
   const MONETE = ['mp', 'mo', 'me', 'ma', 'mr'];
   const numOrNull = v => (v === '' ? null : Number(v));
+
+  // Righe della tabella armi nel modulo: nome · bonus · danni / tipo
+  const armiForm = el('armi');
+  function rigaArma(a = {}) {
+    const riga = document.createElement('div');
+    riga.className = 'dnd-armi-form__riga';
+    riga.innerHTML = `
+      <input type="text" class="form-input" data-k="nome" placeholder="Nome (es. Spada lunga)" aria-label="Nome dell'arma">
+      <input type="number" class="form-input" data-k="bonus" placeholder="+5" aria-label="Bonus di attacco">
+      <input type="text" class="form-input" data-k="danni" placeholder="Danni / tipo (es. 1d8+3 taglienti)" aria-label="Danni e tipo">
+      <button type="button" class="btn btn--ghost btn--sm" aria-label="Togli l'arma" title="Togli l'arma"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>`;
+    riga.querySelector('[data-k="nome"]').value  = a.nome || '';
+    riga.querySelector('[data-k="bonus"]').value = haBonus(a) ? a.bonus : '';
+    riga.querySelector('[data-k="danni"]').value = a.danni || '';
+    riga.querySelector('button').addEventListener('click', () => riga.remove());
+    armiForm.appendChild(riga);
+    return riga;
+  }
+  // Righe degli incantesimi nel modulo: livello · nome · preparato
+  const incForm = el('incantesimi-lista');
+  function rigaIncantesimo(x = {}) {
+    const riga = document.createElement('div');
+    riga.className = 'dnd-inc-form__riga';
+    riga.innerHTML = `
+      <select class="form-select" data-k="livello" aria-label="Livello">
+        ${Array.from({ length: 10 }, (_, l) => `<option value="${l}">${l === 0 ? 'Trucchetto' : `${l}° livello`}</option>`).join('')}
+      </select>
+      <input type="text" class="form-input" data-k="nome" placeholder="Nome (es. Favore divino)" aria-label="Nome dell'incantesimo">
+      <label class="form-checkbox"><input type="checkbox" data-k="preparato"><span class="form-checkbox__label">Preparato</span></label>
+      <button type="button" class="btn btn--ghost btn--sm" aria-label="Togli l'incantesimo" title="Togli l'incantesimo"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>`;
+    riga.querySelector('[data-k="livello"]').value     = String(Number(x.livello) || 0);
+    riga.querySelector('[data-k="nome"]').value        = x.nome || '';
+    riga.querySelector('[data-k="preparato"]').checked = !!x.preparato;
+    riga.querySelector('button').addEventListener('click', () => riga.remove());
+    incForm.appendChild(riga);
+    return riga;
+  }
+  el('incantesimi-aggiungi').addEventListener('click', () => {
+    // Il nuovo parte dallo stesso livello dell'ultimo inserito: si scrivono di fila
+    const ultimo = incForm.lastElementChild?.querySelector('[data-k="livello"]').value;
+    const riga = rigaIncantesimo({ livello: ultimo || 0 });
+    riga.querySelector('[data-k="nome"]').focus();
+  });
+  const leggiIncantesimi = () => [...incForm.querySelectorAll('.dnd-inc-form__riga')].map(r => ({
+    nome:      r.querySelector('[data-k="nome"]').value.trim(),
+    livello:   Number(r.querySelector('[data-k="livello"]').value) || 0,
+    preparato: r.querySelector('[data-k="preparato"]').checked,
+  })).filter(x => x.nome).sort((a, b) => a.livello - b.livello);   // sort stabile: l'ordine scritto resta
+
+  el('armi-aggiungi').addEventListener('click', () => rigaArma().querySelector('input').focus());
+  const leggiArmi = () => [...armiForm.querySelectorAll('.dnd-armi-form__riga')].map(r => ({
+    nome:  r.querySelector('[data-k="nome"]').value.trim(),
+    bonus: numOrNull(r.querySelector('[data-k="bonus"]').value),
+    danni: r.querySelector('[data-k="danni"]').value.trim() || null,
+  })).filter(a => a.nome);
 
   async function apriModifica(p) {
     editing = p;
     err.textContent = '';
     const nuovo = !p.id;
     el('modal-title') && (el('modal-title').textContent = nuovo ? 'Nuovo Personaggio' : `Modifica: ${p.nome}`);
-    modal.querySelectorAll('.dnd-solo-editor').forEach(x => x.classList.toggle('dnd-hidden', !isEditor));
-    el('elimina').classList.toggle('dnd-hidden', !isEditor || nuovo);
+    modal.querySelectorAll('.dnd-solo-editor').forEach(x => x.classList.toggle('dnd-hidden', !gestisce));
+    el('elimina').classList.toggle('dnd-hidden', !gestisce || nuovo);
 
     el('nome').value         = p.nome || '';
     el('razza').value        = p.razza || '';
@@ -546,6 +884,14 @@
     el('iniziativa').value = p.iniziativa ?? '';
     el('bonus').value      = p.bonus_competenza ?? '';
     el('dadi-vita').value  = p.dadi_vita || '';
+    el('dadi-vita-rimasti').value = p.dadi_vita_rimasti ?? '';
+    el('pf-temporanei').value     = p.pf_temporanei ?? '';
+    el('ispirazione').checked     = !!p.ispirazione;
+    armiForm.innerHTML = '';
+    (Array.isArray(p.armi) ? p.armi : []).forEach(a => rigaArma(a));
+    if (!armiForm.children.length) rigaArma();
+    incForm.innerHTML = '';
+    (Array.isArray(p.incantesimi_lista) ? p.incantesimi_lista : []).forEach(x => rigaIncantesimo(x));
     el('car-inc').value    = p.caratteristica_incantatore || '';
     for (let i = 0; i < 9; i++) el(`slot-${i + 1}`).value = (p.slot_incantesimi || [])[i] || '';
     MONETE.forEach(k => { el(k).value = p[k] ?? ''; });
@@ -553,12 +899,13 @@
     el('abilita').querySelectorAll('input').forEach(i => { i.checked = (p.abilita || []).includes(i.value); });
     TESTI.forEach(k => { el(k).value = p[k] || ''; });
 
-    if (isEditor) {
+    if (gestisce) {
       const [utenti, { data: camps }] = await Promise.all([
         DND.directory(),
-        db().from('dnd_campagne').select('id, titolo').order('ordine'),
+        db().from('dnd_campagne').select('id, titolo, master_id').order('ordine'),
       ]);
-      el('campagna').innerHTML = (camps || []).map(c => `<option value="${c.id}">${escapeHtml(c.titolo)}</option>`).join('');
+      // Il Master può spostare la scheda solo tra le campagne che gestisce
+      el('campagna').innerHTML = (camps || []).filter(eMaster).map(c => `<option value="${c.id}">${escapeHtml(c.titolo)}</option>`).join('');
       el('campagna').value = p.campagna_id;
       el('giocatori').innerHTML = utenti.map(u => `
         <label class="form-checkbox"><input type="checkbox" value="${u.id}" ${giocatori.includes(u.id) ? 'checked' : ''}>
@@ -593,6 +940,11 @@
       iniziativa:       numOrNull(el('iniziativa').value),
       bonus_competenza: numOrNull(el('bonus').value),
       dadi_vita: el('dadi-vita').value.trim() || null,
+      dadi_vita_rimasti: numOrNull(el('dadi-vita-rimasti').value),
+      pf_temporanei:     numOrNull(el('pf-temporanei').value),
+      ispirazione:       el('ispirazione').checked,
+      armi:              leggiArmi(),
+      incantesimi_lista: leggiIncantesimi(),
       caratteristica_incantatore: el('car-inc').value || null,
       // Si salvano fino all'ultimo livello che ha slot (niente zeri in coda)
       slot_incantesimi: (() => {
@@ -606,7 +958,7 @@
     DND.CARATTERISTICHE.forEach(c => { payload[c.key] = Number(document.getElementById(`pg-car-${c.key}`).value) || 10; });
     TESTI.forEach(k => { payload[k] = el(k).value.trim() || null; });
     MONETE.forEach(k => { payload[k] = Math.max(0, Number(el(k).value) || 0); });
-    if (isEditor) {
+    if (gestisce) {
       payload.campagna_id = el('campagna').value || editing.campagna_id;
       payload.ordine      = Number(el('ordine').value) || 0;
       payload.png         = el('png').checked;
@@ -618,8 +970,11 @@
         : await db().from('dnd_personaggi').insert(payload).select('id').single();
       if (error) throw error;
 
-      // Giocatori collegati (solo Editor/Admin): rimuove i tolti, aggiunge i nuovi
-      if (isEditor) {
+      // Ritratto sostituito: il vecchio file non serve più
+      if (editing.id && editing.ritratto && editing.ritratto !== payload.ritratto) DND.rimuoviImmagini([editing.ritratto]);
+
+      // Giocatori collegati (Master, Editor, Admin): rimuove i tolti, aggiunge i nuovi
+      if (gestisce) {
         const scelti = payload.png ? [] : [...el('giocatori').querySelectorAll('input:checked')].map(i => i.value);
         const prima  = editing.id ? giocatori : [];
         const via    = prima.filter(id => !scelti.includes(id));
@@ -653,6 +1008,7 @@
     if (!confirm(`Eliminare definitivamente la scheda di ${editing.nome}? L'azione è irreversibile.`)) return;
     const { error } = await db().from('dnd_personaggi').delete().eq('id', editing.id);
     if (error) { showToast(error.message, 'error'); return; }
+    await DND.rimuoviImmagini([editing.ritratto]);
     showToast(`${editing.nome} è stato cancellato dalle cronache.`);
     location.href = `dnd.html#${editing.campagna_id}`;
   });
