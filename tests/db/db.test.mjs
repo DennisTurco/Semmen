@@ -16,11 +16,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const RIESEGUI = ['017_dnd_master_tavolo.sql', '018_push_e_iniziativa.sql'];
+const RIESEGUI = ['017_dnd_master_tavolo.sql', '018_push_e_iniziativa.sql', '019_service_role.sql'];
 const db = new PGlite({ extensions: { pgcrypto } });
 
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
@@ -196,6 +196,18 @@ atteso('un visitatore anonimo non si iscrive', !!r.error);
 r = await come('M', `select semmen.push_rimuovi($1)`, [EP]);
 r = (await db.query(`select count(*)::int n from semmen.push_iscrizioni`)).rows;
 atteso('dispositivo tolto', r[0].n === 0, JSON.stringify(r));
+
+// 8) Edge Function: la chiave di servizio legge e scrive lo schema (019)
+await db.exec('set role service_role');
+try {
+  const ruolo = (await db.query(`select role from semmen.profiles where id = $1`, [U.A])).rows[0]?.role;
+  atteso('service_role legge i profili (la funzione riconosce l\'Admin)', ruolo === 'admin', ruolo);
+  await db.query(`update semmen.eventi set notifica_inviata_at = now() where false`);
+  atteso('service_role aggiorna le tabelle', true);
+  const n = (await db.query(`select count(*)::int n from semmen.push_iscrizioni`)).rows[0].n;
+  atteso('service_role legge i dispositivi push', n >= 0);
+} catch (e) { atteso('service_role usa lo schema semmen', false, e.message); }
+finally { await db.exec('reset role'); }
 
 console.log(fallite ? `\n${fallite} PROVE FALLITE` : '\nTutte le prove passate');
 process.exit(fallite ? 1 : 0);

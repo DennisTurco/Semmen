@@ -199,7 +199,9 @@ Deno.serve(async req => {
   }
 
   // Editor/Admin possono tutto; il Master solo per la propria campagna
-  const { data: caller } = await db.from('profiles').select('role').eq('id', userData.user.id).single();
+  const { data: caller, error: callerError } = await db.from('profiles').select('role').eq('id', userData.user.id).single();
+  // Un errore qui è quasi sempre di permessi sullo schema (migrazione 019), non dell'utente
+  if (callerError) return json({ error: `Database non raggiungibile dalla funzione: ${callerError.message}` }, 500);
   const editor = !!caller && ['admin', 'editor'].includes(caller.role);
   if (!editor) {
     let campagnaId: string | null = body.promemoria_campagna_id || body.turno_campagna_id || null;
