@@ -65,6 +65,7 @@ jobs:
           EMAILJS_PUBLIC_KEY:  ${{ secrets.EMAILJS_PUBLIC_KEY }}
           EMAILJS_SERVICE_ID:  ${{ secrets.EMAILJS_SERVICE_ID }}
           EMAILJS_TEMPLATE_ID: ${{ secrets.EMAILJS_TEMPLATE_ID }}
+          EMAILJS_SHOP_TEMPLATE_ID: ${{ secrets.EMAILJS_SHOP_TEMPLATE_ID }}
           # Chiave pubblica VAPID per le notifiche sul telefono (non segreta;
           # la privata sta solo nei secrets della Edge Function)
           VAPID_PUBLIC_KEY:    ${{ vars.VAPID_PUBLIC_KEY }}

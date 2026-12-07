@@ -40,7 +40,7 @@ const CONFIG = {
        di EmailJS (1 solo template) basta che templateId includa i
        campi generici {{subject}} e {{message}} per gestire anche
        queste richieste. */
-    shopTemplateId: "",
+    shopTemplateId: "__EMAILJS_SHOP_TEMPLATE_ID__",
     shopSubjectPrefix: "[ORDINE SHOP SEMMEN]",
 
     /* Le richieste di partecipazione agli eventi NON passano più da qui:

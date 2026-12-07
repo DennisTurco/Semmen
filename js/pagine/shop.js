@@ -157,6 +157,10 @@ orderForm.addEventListener('submit', async e => {
       `Quantità: ${data.quantita || 1}\n` +
       `Note: ${data.note || 'N/D'}\n\n` +
       `Data richiesta: ${new Date().toLocaleString('it-IT')}`,
+    // Campi del modello generico (supabase/functions/semmen-notifica/modello-emailjs.html)
+    etichetta:   'Nuova richiesta di acquisto',
+    titolo:      selectedProduct.name,
+    sottotitolo: new Date().toLocaleString('it-IT'),
     prodotto:    selectedProduct.name,
     prezzo:      selectedProduct.price || 'N/D',
     nome:        data.nome,

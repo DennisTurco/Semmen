@@ -28,9 +28,10 @@
 // Email: con EmailJS (lo stesso servizio di candidature e shop) oppure,
 // se configurato, con Resend. Basta uno dei due.
 //   EMAILJS_SERVICE_ID   servizio e modello EmailJS (gli stessi del sito);
-//   EMAILJS_TEMPLATE_ID  il modello deve avere "To Email" = {{to_email}} e
-//                        usare {{subject}} e {{message}} (testo semplice).
-//                        Se usa {{{html}}} riceve anche la versione grafica.
+//   EMAILJS_TEMPLATE_ID  il modello generico (modello-emailjs.html qui accanto,
+//                        lo stesso dello shop): "To Email" = {{to_email}},
+//                        Subject = {{subject}}; campi etichetta, titolo,
+//                        sottotitolo, message.
 //   EMAILJS_PUBLIC_KEY   chiave pubblica (Account → API keys)
 //   EMAILJS_PRIVATE_KEY  chiave privata (Account → API keys). Serve anche
 //                        "Allow EmailJS API for non-browser applications"
@@ -411,9 +412,17 @@ Deno.serve(async req => {
     `\n—\nRicevi questa email perché sei registrato al sito della Setta del Semmen.` +
     (SITE_URL ? ` Scegli quali notifiche ricevere: ${SITE_URL}/account.html` : ' Puoi disattivarle dalla pagina Account.');
 
+  // Per EmailJS: titolo, data e luogo stanno già nell'intestazione del modello
+  const corpo = (nome: string) =>
+    `Salve ${nome}, ${c.intro}\n` +
+    (c.testo ? `\n${c.testo}\n` : '') +
+    (c.link ? `\n${c.cta}: ${c.link}\n` : '') +
+    `\n—\nRicevi questa email perché sei registrato al sito della Setta del Semmen.` +
+    (SITE_URL ? ` Scegli quali notifiche ricevere: ${SITE_URL}/account.html` : ' Puoi disattivarle dalla pagina Account.');
+
   const messaggi = destinatari.map(u => {
     const nome = u.username || u.full_name || 'Fratello';
-    return { to: u.email, subject: c.subject, html: html(nome), text: text(nome) };
+    return { to: u.email, subject: c.subject, html: html(nome), text: text(nome), corpo: corpo(nome) };
   });
 
   let inviate = 0;
@@ -439,7 +448,12 @@ Deno.serve(async req => {
         body: JSON.stringify({
           service_id: EMAILJS.service, template_id: EMAILJS.template,
           user_id: EMAILJS.pubblica, accessToken: EMAILJS.privata,
-          template_params: { to_email: m.to, subject: m.subject, message: m.text, html: m.html },
+          // Campi del modello generico (modello-emailjs.html, accanto a questo file)
+          template_params: {
+            to_email: m.to, subject: m.subject,
+            etichetta: c.etichetta, titolo: c.titolo, sottotitolo: c.righe.join(' · '),
+            message: m.corpo, html: m.html,
+          },
         }),
       });
       if (res.ok) inviate++;
