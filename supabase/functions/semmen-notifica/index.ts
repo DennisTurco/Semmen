@@ -25,14 +25,24 @@
 //
 // Secrets da impostare (Supabase → Edge Functions → Secrets, oppure
 // `supabase secrets set NOME=valore`):
-//   RESEND_API_KEY     chiave API di Resend                      (email)
+// Email: con EmailJS (lo stesso servizio di candidature e shop) oppure,
+// se configurato, con Resend. Basta uno dei due.
+//   EMAILJS_SERVICE_ID   servizio e modello EmailJS (gli stessi del sito);
+//   EMAILJS_TEMPLATE_ID  il modello deve avere "To Email" = {{to_email}} e
+//                        usare {{subject}} e {{message}} (testo semplice).
+//                        Se usa {{{html}}} riceve anche la versione grafica.
+//   EMAILJS_PUBLIC_KEY   chiave pubblica (Account → API keys)
+//   EMAILJS_PRIVATE_KEY  chiave privata (Account → API keys). Serve anche
+//                        "Allow EmailJS API for non-browser applications"
+//                        in Account → Security.
+//   RESEND_API_KEY     in alternativa: chiave API di Resend
 //   MAIL_FROM          mittente verificato su Resend, es. "La Setta del Semmen <eventi@tuodominio.it>"
 //   SITE_URL           URL pubblico del sito, es. "https://semmen.vercel.app"
 //   VAPID_PUBLIC_KEY   chiavi VAPID (npx web-push generate-vapid-keys)  (push)
 //   VAPID_PRIVATE_KEY
 //   VAPID_SUBJECT      facoltativo, es. "mailto:tu@esempio.it" (altrimenti SITE_URL)
-// Basta una delle due parti configurate: senza Resend partono solo le
-// push, senza VAPID solo le email.
+// Basta una delle due parti configurate: senza servizio email partono
+// solo le push, senza VAPID solo le email.
 // SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY sono già forniti da Supabase.
 //
 // Deploy:  supabase functions deploy semmen-notifica
@@ -115,10 +125,18 @@ Deno.serve(async req => {
   const SITE_URL       = (Deno.env.get('SITE_URL') || '').replace(/\/$/, '');
   const VAPID_PUBLIC   = Deno.env.get('VAPID_PUBLIC_KEY');
   const VAPID_PRIVATE  = Deno.env.get('VAPID_PRIVATE_KEY');
-  const emailAttive = !!(RESEND_API_KEY && MAIL_FROM);
+  const EMAILJS = {
+    service:  Deno.env.get('EMAILJS_SERVICE_ID'),
+    template: Deno.env.get('EMAILJS_TEMPLATE_ID'),
+    pubblica: Deno.env.get('EMAILJS_PUBLIC_KEY'),
+    privata:  Deno.env.get('EMAILJS_PRIVATE_KEY'),
+  };
+  const resendAttivo  = !!(RESEND_API_KEY && MAIL_FROM);
+  const emailjsAttivo = !!(EMAILJS.service && EMAILJS.template && EMAILJS.pubblica && EMAILJS.privata);
+  const emailAttive = resendAttivo || emailjsAttivo;
   const pushAttive  = !!(VAPID_PUBLIC && VAPID_PRIVATE);
   if (!emailAttive && !pushAttive) {
-    return json({ error: 'Notifiche non configurate (servono RESEND_API_KEY + MAIL_FROM e/o le chiavi VAPID)' }, 500);
+    return json({ error: 'Notifiche non configurate (servono le chiavi EmailJS o Resend, e/o le chiavi VAPID)' }, 500);
   }
   if (pushAttive) {
     webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || SITE_URL || 'mailto:noreply@example.com', VAPID_PUBLIC!, VAPID_PRIVATE!);
@@ -387,24 +405,48 @@ Deno.serve(async req => {
   const text = (nome: string) =>
     `Salve ${nome}, ${c.intro}\n\n${c.titolo}\n${c.righe.join('\n')}\n` +
     (c.testo ? `\n${c.testo}\n` : '') +
-    (c.link ? `\n${c.cta}: ${c.link}\n` : '');
+    (c.link ? `\n${c.cta}: ${c.link}\n` : '') +
+    `\n—\nRicevi questa email perché sei registrato al sito della Setta del Semmen.` +
+    (SITE_URL ? ` Scegli quali notifiche ricevere: ${SITE_URL}/account.html` : ' Puoi disattivarle dalla pagina Account.');
 
   const messaggi = destinatari.map(u => {
     const nome = u.username || u.full_name || 'Fratello';
-    return { from: MAIL_FROM, to: [u.email], subject: c.subject, html: html(nome), text: text(nome) };
+    return { to: u.email, subject: c.subject, html: html(nome), text: text(nome) };
   });
 
-  // Resend accetta al massimo 100 email per chiamata batch
   let inviate = 0;
   const errori: string[] = [];
-  for (let i = 0; i < messaggi.length; i += 100) {
-    const res = await fetch('https://api.resend.com/emails/batch', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(messaggi.slice(i, i + 100)),
-    });
-    if (res.ok) inviate += Math.min(100, messaggi.length - i);
-    else errori.push(`${res.status}: ${await res.text()}`);
+  if (resendAttivo) {
+    // Resend accetta al massimo 100 email per chiamata batch
+    for (let i = 0; i < messaggi.length; i += 100) {
+      const res = await fetch('https://api.resend.com/emails/batch', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(messaggi.slice(i, i + 100).map(m => ({ from: MAIL_FROM, to: [m.to], subject: m.subject, html: m.html, text: m.text }))),
+      });
+      if (res.ok) inviate += Math.min(100, messaggi.length - i);
+      else errori.push(`${res.status}: ${await res.text()}`);
+    }
+  } else {
+    // EmailJS: una email per chiamata, e al massimo circa una al secondo
+    for (const [i, m] of messaggi.entries()) {
+      if (i) await new Promise(r => setTimeout(r, 1100));
+      const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_id: EMAILJS.service, template_id: EMAILJS.template,
+          user_id: EMAILJS.pubblica, accessToken: EMAILJS.privata,
+          template_params: { to_email: m.to, subject: m.subject, message: m.text, html: m.html },
+        }),
+      });
+      if (res.ok) inviate++;
+      else {
+        errori.push(`${res.status}: ${await res.text()}`);
+        // Chiave sbagliata, API non abilitata o limite del piano: inutile continuare
+        if ([400, 401, 403, 412, 426].includes(res.status)) break;
+      }
+    }
   }
 
   // Se non è partito niente (né email né push), si libera il contenuto

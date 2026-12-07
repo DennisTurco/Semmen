@@ -192,7 +192,7 @@
         ${editabile ? `
           <button type="button" class="btn btn--ghost" id="pg-riposo-breve"><i class="fa-solid fa-mug-hot" aria-hidden="true"></i>Riposo breve</button>
           <button type="button" class="btn btn--ghost" id="pg-riposo-lungo"><i class="fa-solid fa-campground" aria-hidden="true"></i>Riposo lungo</button>
-          ${(pg.livello || 1) < 20 ? `<button type="button" class="btn btn--ghost" id="pg-livello"><i class="fa-solid fa-angles-up" aria-hidden="true"></i>Sali di livello</button>` : ''}
+          ${gestisce && (pg.livello || 1) < 20 ? `<button type="button" class="btn btn--ghost" id="pg-livello"><i class="fa-solid fa-angles-up" aria-hidden="true"></i>Sali di livello</button>` : ''}
           <button type="button" class="btn btn--primary" id="pg-modifica"><i class="fa-solid fa-pen" aria-hidden="true"></i>Modifica scheda</button>` : ''}
       </div>
       <article class="dnd-sheet">
@@ -907,7 +907,9 @@
     });
   }
 
+  // Solo il Master della campagna (o un Editor/Admin) fa salire di livello
   function saliDiLivello() {
+    if (!gestisce) return;
     const nuovo = (pg.livello || 1) + 1;
     if (nuovo > 20) return;
     const dado = tipiDado()[0] || null;

@@ -56,18 +56,24 @@ Il sito manda una email a tutti gli utenti registrati quando:
 - un Editor/Admin crea un **evento** dal Pannello (casella "Avvisa via email", attiva di default);
 - esce un nuovo **capitolo** delle Cronache di D&D (stessa casella nel modulo del capitolo).
 
-Le email partono dalla Edge Function `supabase/functions/semmen-notifica` tramite [Resend](https://resend.com), una per destinatario. Ogni contenuto viene notificato una sola volta. Dalla pagina Account ognuno sceglie cosa ricevere (eventi, capitoli D&D, entrambi o niente).
+Le email partono dalla Edge Function `supabase/functions/semmen-notifica` con **EmailJS** (lo stesso account di candidature e shop), una per destinatario e circa una al secondo. In alternativa si può usare [Resend](https://resend.com) (`RESEND_API_KEY` + `MAIL_FROM`), che ha limiti più alti ma richiede un dominio verificato. Ogni contenuto viene notificato una volta sola; ognuno sceglie cosa ricevere dalla pagina Account.
 
-Setup una tantum:
+Setup una tantum (EmailJS):
 
 1. Esegui le migrazioni `012` e `015` nel SQL Editor.
-2. Crea un account Resend, verifica il dominio mittente e genera una API key.
-3. Imposta i secrets e pubblica la funzione:
+2. Su EmailJS:
+   - Account → Security: attiva **"Allow EmailJS API for non-browser applications"** (la funzione gira sul server di Supabase);
+   - nel modello: **To Email** = `{{to_email}}`, **Subject** = `{{subject}}`, contenuto `{{message}}` (testo semplice). Lo stesso modello va bene per candidature e shop, che passano già questi campi;
+   - Account → API keys: copia la chiave pubblica e la **chiave privata**.
+3. Imposta i secrets (la chiave privata solo qui, mai nel sito) e pubblica la funzione:
 
    ```sh
-   supabase secrets set RESEND_API_KEY=re_xxx MAIL_FROM="La Setta del Semmen <eventi@tuodominio.it>" SITE_URL=https://tuo-sito.vercel.app
-   supabase functions deploy semmen-notifica
+   npx supabase login
+   npx supabase secrets set --project-ref <ref> EMAILJS_SERVICE_ID=service_xxx EMAILJS_TEMPLATE_ID=template_xxx EMAILJS_PUBLIC_KEY=xxx EMAILJS_PRIVATE_KEY=xxx SITE_URL=https://tuo-sito.vercel.app
+   npx supabase functions deploy semmen-notifica --project-ref <ref>
    ```
+
+Attenzione al limite mensile del piano gratuito di EmailJS: ogni notifica consuma un'email per iscritto. Le notifiche sul telefono non hanno limiti.
 
 Finché la funzione non è pubblicata, eventi e capitoli si salvano comunque e il sito avvisa che le email non sono partite.
 
