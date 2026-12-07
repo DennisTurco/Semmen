@@ -18,6 +18,10 @@
 
 `js/config.js` è generato e non è tracciato da git — va rilanciato lo script ogni volta che cambi `.env.local` o `js/config.template.js`.
 
+## Deploy
+
+Il sito lo pubblica **solo GitHub Actions** (`.github/workflows/deploy.yml`): genera `js/config.js` dai secrets, fa le prove e poi carica tutto su Vercel. I deploy automatici di Vercel da git sono spenti (`"git": { "deploymentEnabled": false }` in `vercel.json`): partirebbero dal repository, dove `js/config.js` non c'è, e il sito online non si collegherebbe più a Supabase. Se GitHub Actions è fermo, il sito resta all'ultima versione buona; per ripubblicare a mano: Actions → "Deploy to Vercel" → Run workflow.
+
 ## Supabase Auth — URL di redirect
 
 I link nelle email (conferma registrazione, reset password) puntano all'URL da cui l'utente ha fatto la richiesta (`location.origin`), ma Supabase li accetta solo se sono nella sua lista; altrimenti ripiega sulla **Site URL**. In Supabase → Authentication → URL Configuration:
